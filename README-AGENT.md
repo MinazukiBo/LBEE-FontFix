@@ -4,25 +4,50 @@
 
 ## 复制给 Agent 的指令
 
-> 请按 README-AGENT.md 部署 LBEE-FontFix。使用已授权的本地副本或仓库，核对 EXE 哈希并确认目标 Steam 目录。运行 --deploy，等进程退出，再用 --check 验收。报告目标路径、退出码、备份位置和未完成项。不要启动游戏、结束游戏进程、改动存档或清空旧备份。
+> 请按 README-AGENT.md 部署 LBEE-FontFix。核对工具和游戏主程序，先运行 --check。若资源已就绪则结束。若需要安装补全，先确认当前游戏为干净的 Steam 版或已核实的独立汉化，不要把未知模组当成原版。运行 --deploy 后再用 --check 验收。报告目标路径、退出码、备份位置和未完成项。不要启动游戏、结束游戏进程、改动存档或清空备份。
 
 只检查时使用 `--check`，不会下载、安装或改动游戏。只有用户要求安装时才使用 `--deploy`。部署前退出游戏。首次安装补全前请另行备份重要存档。命令行模式保留现有存档，不会移动或转换存档。上游要求补全后开新档，仅修字库无需重开。
 
-## 一条命令部署
+## 部署前检查
 
-从 [LBEE-FontFix v1.0.0](https://github.com/MinazukiBo/LBEE-FontFix/releases/download/v1.0.0/LBEE-FontFix.exe) 下载单文件程序，在包含 `LBEE-FontFix.exe` 的可写目录运行。自动识别唯一的 Steam 安装位置。以下示例使用 PowerShell，适用于 Windows PowerShell 5.1 和 PowerShell 7。
+先用下方脚本的默认模式检查。v1.0.0 的 `0 READY` 只覆盖补全资源和字库，建议额外核对游戏主程序。已测试的 Steam 主程序 `LITBUS_WIN32.exe` 的 SHA-256 为 `047748C47AB636B5A97954688C9CB3D0EE68DE7960166EB427C4E00F6B3F172D`。如不匹配，请报告版本差异。
+
+`11 NEEDS_SETUP` 表示尚未确认安装补全。v1.0.0 在此分支没有验证原剧情脚本是否属于其他模组。已测试的 Jack-Myth 独立汉化 `files\SCRIPT.PAK` 的 SHA-256 为 `4FA34B6FD48ECCBAC5398C0F258853A7111626EE8609EA330F95B915CB53BE43`。这个值只用于识别该汉化。遇到来源不明的脚本时先报告，避免自动覆盖。
+
+## 检查或部署
+
+从 [LBEE-FontFix v1.0.0](https://github.com/MinazukiBo/LBEE-FontFix/releases/download/v1.0.0/LBEE-FontFix.exe) 下载单文件程序，在包含 `LBEE-FontFix.exe` 的可写目录运行。工具不带 `--game` 时会自动查找 Steam 库。以下示例显式指定路径，以便核对同一目录下的游戏主程序和脚本。适用于 Windows PowerShell 5.1 和 PowerShell 7。
 
 ```powershell
 $exe = (Resolve-Path -LiteralPath '.\LBEE-FontFix.exe').Path
 if ((Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash -ne '4C453AEEA3257977848B8FB0292F3B8D3BC5A36FA41AB6C95620D32914A6792B') { throw 'EXE 校验失败' }
-$log = [IO.Path]::GetTempFileName()
-$p = Start-Process -FilePath $exe -ArgumentList '--deploy' -Wait -PassThru -WindowStyle Hidden -RedirectStandardOutput $log
-Get-Content -LiteralPath $log -Encoding UTF8
-if ($p.ExitCode -ne 0) { throw "部署未完成，退出码 $($p.ExitCode)。日志 $log" }
+$game = Join-Path ${env:ProgramFiles(x86)} 'Steam\steamapps\common\Little Busters! English Edition'
+$deploy = $false
+$confirmedSteam = $false
+$main = Get-FileHash -LiteralPath (Join-Path $game 'LITBUS_WIN32.exe') -ErrorAction Stop
+if ($main.Hash -ne '047748C47AB636B5A97954688C9CB3D0EE68DE7960166EB427C4E00F6B3F172D') { throw '请核对游戏主程序版本' }
+function Invoke-LBEEFontFix([string]$Mode) {
+    $log = [IO.Path]::GetTempFileName()
+    $p = Start-Process -FilePath $exe -ArgumentList "$Mode --game `"$game`"" -Wait -PassThru -WindowStyle Hidden -RedirectStandardOutput $log -ErrorAction Stop
+    $lines = Get-Content -LiteralPath $log -Encoding UTF8
+    $lines | ForEach-Object { Write-Host $_ }
+    if ($p.ExitCode -eq 0 -and (@($lines)[-1] -ne '0 READY')) { throw "缺少成功标记，请检查 $log" }
+    return $p.ExitCode
+}
+$code = Invoke-LBEEFontFix '--check'
+if ($code -notin 0,10,11) { throw "检查失败，退出码 $code" }
+if ($deploy -and $code -ne 0) {
+    if ($code -eq 11 -and !$confirmedSteam) {
+        $scriptHash = (Get-FileHash -LiteralPath (Join-Path $game 'files\SCRIPT.PAK') -ErrorAction Stop).Hash
+        if ($scriptHash -ne '4FA34B6FD48ECCBAC5398C0F258853A7111626EE8609EA330F95B915CB53BE43') { throw '请确认是否为干净的 Steam 安装，或核对已有模组' }
+    }
+    $code = Invoke-LBEEFontFix '--deploy'
+    if ($code -ne 0) { throw "部署失败，退出码 $code" }
+    if ((Invoke-LBEEFontFix '--check') -ne 0) { throw '部署后校验失败' }
+}
 ```
 
-- 指定路径时把上面单引号内的 `--deploy` 改成 `--deploy --game "D:\SteamLibrary\steamapps\common\Little Busters! English Edition"`，替换为实际路径。使用游戏根目录，路径末尾不加反斜杠。
-- 单独验收时把 `--deploy` 换成 `--check`，使用相同目录。只读检查返回 10 或 11 会触发示例中的异常，含义见下表。
+- 将 `$game` 设为实际游戏根目录，路径末尾不加反斜杠。用户要求安装时，把 `$deploy` 改为 `$true`。只有独立确认是未安装其他模组的 Steam 原版时，才将 `$confirmedSteam` 改为 `$true`。已识别的独立汉化不需要此选项。
 - 这是 Windows 图形程序。Agent 也可以直接传参数数组 `["--deploy", "--game", "<游戏根目录>"]` 启动 EXE，等待退出并捕获 UTF-8 标准输出。不要仅凭启动成功判断部署成功。
 - 无参数启动会弹出图形向导。命令行模式不调用原图形向导。
 - 首次安装补全需要 64 位 7-Zip 位于 `%ProgramFiles%\7-Zip\7z.exe`，并预留游戏盘 12 GiB 及下载目录约 1.03 GB。已安装补全时，检查和字库修正无需 7-Zip 或联网。不要把 Agent 超时设得短于下载与合并用时。

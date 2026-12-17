@@ -9,6 +9,8 @@ internal static class Download {
     internal static string Cache { get { return Setup + ".lbee.part"; } }
 
     internal static void Ensure(CancellationToken token, Action<string,int> progress) {
+        // A complete .part file is still untrusted. Check the pinned release
+        // digest before renaming it, even when no network transfer was needed.
         if (!File.Exists(Setup)) {
             progress("正在连接 GitHub…",0);
             Transfer(new Uri(Patch.Url),Cache,Size,token,progress);
@@ -57,8 +59,9 @@ internal static class Download {
                         if (response.ContentLength != -1 && response.ContentLength != expected)
                             throw new InvalidDataException("下载长度异常。已保留进度。");
                         token.ThrowIfCancellationRequested();
-                        // If a proxy ignores Range, keep the local prefix until the
-                        // replacement stream has actually reached the same position.
+                        // For HTTP 200, consume the prefix again without appending it.
+                        // For HTTP 206, Content-Range must match the exact suffix above.
+                        // Only Ensure's final SHA-256 check accepts the combined bytes.
                         output.Position = start;
                         long offset = whole ? 0 : start;
                         var buffer = new byte[131072];

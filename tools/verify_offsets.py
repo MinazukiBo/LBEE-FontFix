@@ -1,0 +1,93 @@
+"""Read-only checks for the annotated offset table and the v1.0.0 release."""
+import argparse
+import csv
+from collections import Counter
+from hashlib import sha256
+from pathlib import Path
+from struct import unpack_from
+
+
+ROOT = Path(__file__).resolve().parents[1]
+BEFORE = "3fff3bb234b3954fb6a4f78cb12caa8955326aa5b83e296e3292c447addfcd04"
+AFTER = "2e0c007a52df65461a51a8d9e0307943d451c5c5fea5b981dad4926b7954655d"
+RELEASE = "4c453aeea3257977848b8fb0292f3b8d3bc5a36fa41ab6c95620d32914a6792b"
+SIZES = {16: 706, 18: 45, 20: 58, 24: 111, 28: 315, 30: 91, 32: 622, 36: 236}
+
+
+def require(condition, message):
+    if not condition:
+        raise ValueError(message)
+
+
+def read_table():
+    rows = []
+    unique = {}
+    counts = Counter()
+    with (ROOT / "offsets.csv").open(encoding="utf-8", newline="") as f:
+        reader = csv.reader(f)
+        require(next(reader, []) == ["Offset", "Shift", "FontSize", "Character"], "Bad CSV header")
+        for line, (pos, shift, size, char) in enumerate(reader, 2):
+            pos, shift, size = int(pos), int(shift), int(size)
+            require(pos >= 0 and (not rows or rows[-1][0] < pos), f"Offset order at line {line}")
+            require(shift in (-1, 0, 1, 2) and size in SIZES, f"Invalid value at line {line}")
+            require(len(char) == 1 and "\u4e00" <= char <= "\u9fff", f"Invalid glyph at line {line}")
+            key = size, char
+            require(unique.setdefault(key, shift) == shift, f"Conflicting values at line {line}")
+            counts[key] += 1
+            rows.append((pos, shift, size, char))
+    require(all(n == (2 if size == 16 else 1) for (size, _), n in counts.items()), "Duplicate table mismatch")
+    require(Counter(s for (s, c), v in unique.items() if v) == SIZES, "Unexpected glyph totals")
+    require(len({c for (_, c), v in unique.items() if v}) == 1468, "Unexpected character count")
+    require(Counter(v for _, v, _, _ in rows) == {-1: 1392, 0: 44, 1: 1428, 2: 70}, "Shift totals")
+    return rows
+
+
+def verify_release(rows):
+    exe = (ROOT / "LBEE-FontFix.exe").read_bytes()
+    require(sha256(exe).hexdigest() == RELEASE, "Not the published v1.0.0 EXE")
+    table = "Offset,Shift\n" + "".join(f"{pos},{v}\n" for pos, v, _, _ in rows)
+    require(table.encode("ascii") in exe, "Offset/Shift differs from the embedded release table")
+    for doc in ("README.md", "README-AGENT.md"):
+        require(RELEASE in (ROOT / doc).read_text("utf-8").lower(), f"Missing EXE digest in {doc}")
+
+
+def verify_font(path, rows):
+    data = bytearray(path.read_bytes())
+    digest = sha256(data).hexdigest()
+    require(digest in (BEFORE, AFTER), "Expected the original Chinese font or the fixed font")
+    _, count, _, sector = unpack_from("<4I", data)
+    tables = []
+    for index in range(count):
+        block, length = unpack_from("<II", data, 40 + 8 * index)
+        tables.append((block * sector, length))
+    for pos, shift, size, char in rows:
+        start, length = next((k, n) for k, n in tables if k <= pos < k + n)
+        actual_size, _, glyphs = unpack_from("<HHH", data, start)
+        header = 6
+        if glyphs == 100:
+            glyphs, = unpack_from("<H", data, start + 6)
+            header = 8
+        mapping = start + header + 3 * glyphs
+        index, = unpack_from("<H", data, mapping + 2 * ord(char))
+        require(actual_size == size and 0 < index < glyphs and
+                pos == start + header + 3 * index + 2, f"Wrong glyph or Y field at {pos}")
+        data[pos] = shift & 255
+    require(sha256(data).hexdigest() == AFTER, "Applying the table did not reproduce the fixed font")
+    for pos, _, _, _ in rows:
+        data[pos] = 0
+    require(sha256(data).hexdigest() == BEFORE, "Restoring the table did not reproduce the original font")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--font", type=Path, help="Optional local FONT.PAK, never modified")
+    args = parser.parse_args()
+    try:
+        rows = read_table()
+        verify_release(rows)
+        print(f"OK: {len(rows)} offsets, {sum(SIZES.values())} adjusted glyphs, 1468 characters, release SHA-256")
+        if args.font:
+            verify_font(args.font, rows)
+            print("OK: all glyph mappings, Y fields, apply and restore hashes (in memory)")
+    except (ValueError, OSError, csv.Error, StopIteration) as exc:
+        parser.exit(1, f"FAIL: {exc}\n")

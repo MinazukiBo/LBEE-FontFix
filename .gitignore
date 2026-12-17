@@ -1,4 +1,6 @@
 *.exe
+!/LBEE-FontFix.exe
+*.dll
 *.PAK
 *.bak
 *.tmp
@@ -8,3 +10,8 @@
 *.zip
 savedata/
 remote/
+.lbee-stage-*/
+LBEE_ZH_H_backup/
+__pycache__/
+bin/
+obj/
