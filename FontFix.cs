@@ -6,6 +6,11 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 
+[assembly: System.Reflection.AssemblyTitle("LBEE-FontFix")]
+[assembly: System.Reflection.AssemblyProduct("Little Busters! English Edition 中文字库对齐修正")]
+[assembly: System.Reflection.AssemblyVersion("1.0.0.0")]
+[assembly: System.Reflection.AssemblyFileVersion("1.0.0.0")]
+
 internal sealed class FontFix : Form {
     readonly TextBox path = new TextBox();
     readonly Label state = new Label();
@@ -21,7 +26,7 @@ internal sealed class FontFix : Form {
         return 0;
     }
     internal FontFix() {
-        Text = "Little Busters!  •  中文字库修正（精修版）";
+        Text = "Little Busters!  •  中文字库修正 v1.0.0";
         Font = new Font("Microsoft YaHei UI", 10);
         AutoScaleMode = AutoScaleMode.Dpi;
         AutoScaleDimensions = new SizeF(96,96);
@@ -96,14 +101,11 @@ internal sealed class FontFix : Form {
 
     void Present(Resources.State result) {
         ready = result == Resources.State.Ready;
-        undo.Enabled = ready || result == Resources.State.NeedsUpgrade;
+        undo.Enabled = ready || result == Resources.State.CustomFont;
         if (ready) {
             apply.Text = "完成";
             Progress("已就绪。v1.7.6 的剧情、图片、语音、汉化组件和字库校验通过。\r\n无需重复安装，可以直接打开游戏。",100);
-        } else if (result == Resources.State.NeedsUpgrade) {
-            apply.Text = "升级字库修正";
-            Progress("检测到旧版字库修正。升级前将自动备份现有字库。\r\n只更新字形位置，无需重装补全或重开存档。",0);
-        } else if (result == Resources.State.NeedsFont) {
+        } else if (result == Resources.State.NeedsFont || result == Resources.State.CustomFont) {
             apply.Text = "安装字库修正";
             Progress("v1.7.6 资源校验通过。只需修正字库，将自动备份原文件。",0);
         } else {

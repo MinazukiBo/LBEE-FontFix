@@ -30,10 +30,8 @@ internal static class Agent {
             error = 21;
             var status = Resources.Check(game, Progress);
             if (status == Resources.State.Ready) return Result(0,"READY");
-            if (args[0] == "--check" && status == Resources.State.NeedsUpgrade)
-                return Result(10,"FONT_UPDATE_AVAILABLE");
             if (args[0] == "--check")
-                return status == Resources.State.NeedsFont ? Result(10,"NEEDS_FONT") : Result(11,"NEEDS_SETUP");
+                return status == Resources.State.NeedsSetup ? Result(11,"NEEDS_SETUP") : Result(10,"NEEDS_FONT");
             Patch.RequireClosed();
             if (status == Resources.State.NeedsSetup) {
                 var seven = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),"7-Zip","7z.exe");

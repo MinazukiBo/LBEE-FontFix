@@ -10,11 +10,11 @@
 
 ## 一条命令部署
 
-在包含 `LBEE-FontFix.exe` 的可写目录运行。自动识别唯一的 Steam 安装位置。以下示例使用 PowerShell，适用于 Windows PowerShell 5.1 和 PowerShell 7。
+从 [LBEE-FontFix v1.0.0](https://github.com/MinazukiBo/LBEE-FontFix/releases/download/v1.0.0/LBEE-FontFix.exe) 下载单文件程序，在包含 `LBEE-FontFix.exe` 的可写目录运行。自动识别唯一的 Steam 安装位置。以下示例使用 PowerShell，适用于 Windows PowerShell 5.1 和 PowerShell 7。
 
 ```powershell
 $exe = (Resolve-Path -LiteralPath '.\LBEE-FontFix.exe').Path
-if ((Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash -ne '14D2ECF424E14B96AB06A9CAC8F165DA903F0487F938BCD7827355CD44D817D4') { throw 'EXE 校验失败' }
+if ((Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash -ne '4C453AEEA3257977848B8FB0292F3B8D3BC5A36FA41AB6C95620D32914A6792B') { throw 'EXE 校验失败' }
 $log = [IO.Path]::GetTempFileName()
 $p = Start-Process -FilePath $exe -ArgumentList '--deploy' -Wait -PassThru -WindowStyle Hidden -RedirectStandardOutput $log
 Get-Content -LiteralPath $log -Encoding UTF8
@@ -33,7 +33,7 @@ if ($p.ExitCode -ne 0) { throw "部署未完成，退出码 $($p.ExitCode)。日
 | 退出码 | 含义与处理 |
 | --- | --- |
 | 0 | 校验通过，最后一行应为 `0 READY`。已安装时重复部署只检查。 |
-| 10 | 补全资源完整。`NEEDS_FONT` 表示需要安装字库修正，`FONT_UPDATE_AVAILABLE` 表示可升级旧修正版。两种情况都用 `--deploy` 备份并更新字库，无需下载补全包。 |
+| 10 | `NEEDS_FONT` 表示补全资源完整，运行 `--deploy` 备份并安装字库修正，无需下载补全包。 |
 | 11 | 需要安装 v1.7.6。 |
 | 20 | 参数、游戏目录或自动识别失败。核对唯一目录后指定 `--game`。 |
 | 21 | 文件缺失、校验失败、游戏正在运行或存在旧备份冲突。先看错误文件名。 |

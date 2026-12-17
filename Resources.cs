@@ -25,7 +25,7 @@ internal static class Resources {
         {Voice,"DAF69F66249E9AF391F103D03D34A2E2B00F08393F3DBCAA8A5F34DDD63B4907"}
     };
 
-    internal enum State { NeedsSetup, NeedsFont, NeedsUpgrade, Ready }
+    internal enum State { NeedsSetup, NeedsFont, CustomFont, Ready }
     internal static State Check(string game, Action<string,int> progress) {
         if (!Patch.Valid(game)) throw new IOException("请选择含 LITBUS_WIN32.exe 的 Steam 游戏目录。");
         foreach (string key in Expected.Keys) {
@@ -38,7 +38,7 @@ internal static class Resources {
         if (script != Patch.Script) {
             if (Directory.Exists(Path.Combine(game,Backup)) || File.Exists(Path.Combine(game,Voice+".bak")))
                 throw new IOException("SCRIPT.PAK 与 v1.7.6 不符，发现既有备份。请先检查原安装状态。");
-            if (font != Patch.Before && font != VanillaFont && font != Patch.After && !Patch.IsPrevious(font))
+            if (font != Patch.Before && font != VanillaFont && font != Patch.After && !Patch.IsCompatibleVariant(font))
                 throw new IOException("不支持当前 FONT.PAK。请核对游戏版本。");
             if (Patch.Hash(Path.Combine(game,"LITBUS_WIN32.exe")) != BaseExe)
                 throw new IOException("游戏主程序与已验证的 Steam 版不匹配。");
@@ -47,7 +47,7 @@ internal static class Resources {
                 throw new IOException("VOICE0.PAK 与原版不符，可能有其他补丁或安装未完成。");
             return State.NeedsSetup;
         }
-        if (font != Patch.After && font != Patch.Before && !Patch.IsPrevious(font))
+        if (font != Patch.After && font != Patch.Before && !Patch.IsCompatibleVariant(font))
             throw new IOException("FONT.PAK 不匹配，请检查汉化版本。");
         int index = 0;
         foreach (var item in Expected) {
@@ -59,7 +59,7 @@ internal static class Resources {
             if (actual == item.Value || (item.Key == @"files\OTHCG.PAK" && actual == PreviousOth)) continue;
             throw new IOException(item.Key + " 与已验证的 v1.7.6 不匹配，请检查文件或其他补丁。");
         }
-        if (Patch.IsPrevious(font)) return State.NeedsUpgrade;
+        if (Patch.IsCompatibleVariant(font)) return State.CustomFont;
         return font == Patch.After ? State.Ready : State.NeedsFont;
     }
 }

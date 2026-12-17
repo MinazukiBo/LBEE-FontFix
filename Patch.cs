@@ -10,7 +10,7 @@ using Microsoft.Win32;
 internal static class Patch {
     internal const string Before = "3FFF3BB234B3954FB6A4F78CB12CAA8955326AA5B83E296E3292C447ADDFCD04";
     internal const string After = "2E0C007A52DF65461A51A8D9E0307943D451C5C5FEA5B981DAD4926B7954655D";
-    internal static bool IsPrevious(string hash) {
+    internal static bool IsCompatibleVariant(string hash) {
         return hash == "964D3DD5FCC45AFF84523A3BBE4FD66B74DA2D8C8D7A75344387E1EAF570B11A" ||
                hash == "9F7669A57A95DDFE79D659E560B13F29237BCCEB51858843C86B86BC90F4844B";
     }
@@ -66,7 +66,7 @@ internal static class Patch {
         var target = restore ? Before : After;
         var source = Hash(file);
         if (source == target) return "";
-        if (source != Before && source != After && !IsPrevious(source))
+        if (source != Before && source != After && !IsCompatibleVariant(source))
             throw new IOException("字库版本不匹配，已保留现有文件。");
         RequireClosed();
         byte[] bytes = File.ReadAllBytes(file);
@@ -78,7 +78,7 @@ internal static class Patch {
                 int pos = int.Parse(fields[0]), shift = int.Parse(fields[1]);
                 if (pos <= last || pos >= bytes.Length || shift < -1 || shift > 2)
                     throw new InvalidDataException("偏移表有误。");
-                // Absolute Y values, including zero to undo previous overcorrections.
+                // Absolute Y values, including zero for baseline alignment.
                 bytes[pos] = restore ? (byte)0 : unchecked((byte)shift);
                 last = pos;
                 changes++;
