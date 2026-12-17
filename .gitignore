@@ -1,0 +1,10 @@
+*.exe
+*.PAK
+*.bak
+*.tmp
+*.part
+*.invalid
+*.log
+*.zip
+savedata/
+remote/
