@@ -1,11 +1,15 @@
 using System;
 using System.IO;
+using System.Security.Cryptography;
 using System.Collections.Generic;
 
 internal static class Resources {
     internal const string VanillaFont = "520F9C0E22EDC176E6C62D3CB460CD2C81174E7091F50FB24A85996D4CF9BD9C";
     internal const string BaseVoice = "6FD88F5AC5B497C08A329533E400F0F3AF09E0FE2D9D15149FF460190E50A2BE";
     internal const string BaseExe = "047748C47AB636B5A97954688C9CB3D0EE68DE7960166EB427C4E00F6B3F172D";
+    const string ChineseScript = "4FA34B6FD48ECCBAC5398C0F258853A7111626EE8609EA330F95B915CB53BE43";
+    // Steam depot 635941, manifest 2520951571952686434. Only used to identify stock game data.
+    const string SteamScriptSha1 = "93D8FB32703B6FEDA282EE410AC3E8B99933CAB6";
     internal const string PreviousOth = "95078B8FDA3EC55F149E335AEDCCE12477AAD11C71ACB996D27C5D188C2D6924";
     internal const string Voice = @"files\VOICE0.PAK";
     internal const string Font = @"files\FONT.PAK";
@@ -26,22 +30,48 @@ internal static class Resources {
     };
 
     internal enum State { NeedsSetup, NeedsFont, CustomFont, Ready }
+
+    internal static void RequireExecutable(string game) {
+        if (Patch.Hash(Path.Combine(game,"LITBUS_WIN32.exe")) != BaseExe)
+            throw new IOException("LITBUS_WIN32.exe 与已验证的 Steam 版不匹配，请检查主程序版本。");
+    }
+
+    internal static string CheckedScript(string game) {
+        string path = Path.Combine(game,Script);
+        // Keep the same file locked for both digests and return its SHA-256 for staging.
+        using (var input = File.OpenRead(path)) {
+            string hash = Patch.Hash(path);
+            if (hash == Patch.Script || hash == ChineseScript) return hash;
+            if (input.Length == 18368940) {
+                using (var sha = SHA1.Create())
+                    if (BitConverter.ToString(sha.ComputeHash(input)).Replace("-","") == SteamScriptSha1)
+                        return hash;
+            }
+        }
+        throw new IOException("无法识别 SCRIPT.PAK，请核对游戏版本和已有模组。已停止安装。");
+    }
+
+    internal static void RequirePatchedGame(string game) {
+        RequireExecutable(game);
+        if (CheckedScript(game) != Patch.Script)
+            throw new IOException("SCRIPT.PAK 已变化，请重新检查。");
+    }
+
     internal static State Check(string game, Action<string,int> progress) {
         if (!Patch.Valid(game)) throw new IOException("请选择含 LITBUS_WIN32.exe 的 Steam 游戏目录。");
+        RequireExecutable(game);
         foreach (string key in Expected.Keys) {
             if (key != "dsound.dll" && !File.Exists(Path.Combine(game,key)))
                 throw new IOException("缺少 " + key + "，请检查游戏文件。");
         }
         if (!File.Exists(Path.Combine(game,Font))) throw new IOException("缺少 FONT.PAK。");
         string font = Patch.Hash(Path.Combine(game,Font));
-        var script = Patch.Hash(Path.Combine(game,Script));
+        var script = CheckedScript(game);
         if (script != Patch.Script) {
             if (Directory.Exists(Path.Combine(game,Backup)) || File.Exists(Path.Combine(game,Voice+".bak")))
                 throw new IOException("SCRIPT.PAK 与 v1.7.6 不符，发现既有备份。请先检查原安装状态。");
             if (font != Patch.Before && font != VanillaFont && font != Patch.After && !Patch.IsCompatibleVariant(font))
                 throw new IOException("不支持当前 FONT.PAK。请核对游戏版本。");
-            if (Patch.Hash(Path.Combine(game,"LITBUS_WIN32.exe")) != BaseExe)
-                throw new IOException("游戏主程序与已验证的 Steam 版不匹配。");
             progress("核对原版语音", 5);
             if (Patch.Hash(Path.Combine(game,Voice)) != BaseVoice)
                 throw new IOException("VOICE0.PAK 与原版不符，可能有其他补丁或安装未完成。");

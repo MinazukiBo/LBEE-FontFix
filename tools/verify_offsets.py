@@ -1,4 +1,4 @@
-"""Read-only checks for the annotated offset table and the v1.0.0 release."""
+"""Read-only checks for the annotated offset table and the v1.0.1 release."""
 import argparse
 import csv
 from collections import Counter
@@ -10,7 +10,7 @@ from struct import unpack_from
 ROOT = Path(__file__).resolve().parents[1]
 BEFORE = "3fff3bb234b3954fb6a4f78cb12caa8955326aa5b83e296e3292c447addfcd04"
 AFTER = "2e0c007a52df65461a51a8d9e0307943d451c5c5fea5b981dad4926b7954655d"
-RELEASE = "4c453aeea3257977848b8fb0292f3b8d3bc5a36fa41ab6c95620d32914a6792b"
+RELEASE = "96e368050311f43a0d34a14dfbc47e0b9d7e27726cafa0243c344e5f3da26ed5"
 SIZES = {16: 706, 18: 45, 20: 58, 24: 111, 28: 315, 30: 91, 32: 622, 36: 236}
 
 
@@ -44,9 +44,11 @@ def read_table():
 
 def verify_release(rows):
     exe = (ROOT / "LBEE-FontFix.exe").read_bytes()
-    require(sha256(exe).hexdigest() == RELEASE, "Not the published v1.0.0 EXE")
+    require(sha256(exe).hexdigest() == RELEASE, "Not the published v1.0.1 EXE")
     table = "Offset,Shift\n" + "".join(f"{pos},{v}\n" for pos, v, _, _ in rows)
-    require(table.encode("ascii") in exe, "Offset/Shift differs from the embedded release table")
+    require(sha256(table.encode("ascii")).hexdigest() ==
+            "c6ab24736af5c06044a106ca5b8ae6f9e725909fca8aad3af305757cc3c15866", "Offset/Shift changed")
+    require((ROOT / "offsets.csv").read_bytes() in exe, "Embedded table differs from offsets.csv")
     for doc in ("README.md", "README-AGENT.md"):
         require(RELEASE in (ROOT / doc).read_text("utf-8").lower(), f"Missing EXE digest in {doc}")
 

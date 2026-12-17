@@ -43,6 +43,7 @@ internal static class Agent {
                 error = 24;
                 Install(game,seven);
             } else {
+                Resources.RequirePatchedGame(game);
                 error = 24;
                 string backup = Patch.Fix(Path.Combine(game,Resources.Font),false);
                 if (backup != "") Log("BACKUP " + backup);
@@ -63,6 +64,7 @@ internal static class Agent {
         }
     }
     static void Install(string game,string seven) {
+        Resources.RequireExecutable(game);
         // Never use an existing backup directory as scratch space.
         string dir = Path.Combine(game,".lbee-stage-" + Guid.NewGuid().ToString("N"));
         string backup = Path.Combine(game,Resources.Backup);
@@ -79,9 +81,9 @@ internal static class Agent {
             }
             if ((File.GetAttributes(current) & FileAttributes.ReparsePoint) != 0)
                 throw new IOException("文件是链接，未部署 " + key);
-            original[key] = Patch.Hash(current);
+            original[key] = key == Resources.Script ? Resources.CheckedScript(game) : Patch.Hash(current);
         }
-        if (original[Resources.Voice] != Resources.BaseVoice ||
+        if (original[Resources.Script] == Patch.Script || original[Resources.Voice] != Resources.BaseVoice ||
             Directory.Exists(backup) || File.Exists(voiceBackup))
             throw new IOException("存在补全或备份，已停止。");
         Patch.RequireClosed();
@@ -108,6 +110,9 @@ internal static class Agent {
                     throw new IOException("暂存校验未通过 " + key);
             }
             Patch.RequireClosed();
+            Resources.RequireExecutable(game);
+            if (Resources.CheckedScript(game) != original[Resources.Script])
+                throw new IOException("暂存期间 SCRIPT.PAK 已变化，未替换文件。");
             if (Directory.Exists(backup) || File.Exists(voiceBackup))
                 throw new IOException("检测到已有备份，未替换文件。");
             Directory.CreateDirectory(backup);

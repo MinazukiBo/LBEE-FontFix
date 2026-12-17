@@ -8,8 +8,8 @@ using System.Windows.Forms;
 
 [assembly: System.Reflection.AssemblyTitle("LBEE-FontFix")]
 [assembly: System.Reflection.AssemblyProduct("Little Busters! English Edition 中文字库对齐修正")]
-[assembly: System.Reflection.AssemblyVersion("1.0.0.0")]
-[assembly: System.Reflection.AssemblyFileVersion("1.0.0.0")]
+[assembly: System.Reflection.AssemblyVersion("1.0.1.0")]
+[assembly: System.Reflection.AssemblyFileVersion("1.0.1.0")]
 
 internal sealed class FontFix : Form {
     readonly TextBox path = new TextBox();
@@ -26,7 +26,7 @@ internal sealed class FontFix : Form {
         return 0;
     }
     internal FontFix() {
-        Text = "Little Busters!  •  中文字库修正 v1.0.0";
+        Text = "Little Busters!  •  中文字库修正 v1.0.1";
         Font = new Font("Microsoft YaHei UI", 10);
         AutoScaleMode = AutoScaleMode.Dpi;
         AutoScaleDimensions = new SizeF(96,96);
@@ -104,7 +104,7 @@ internal sealed class FontFix : Form {
         undo.Enabled = ready || result == Resources.State.CustomFont;
         if (ready) {
             apply.Text = "完成";
-            Progress("已就绪。v1.7.6 的剧情、图片、语音、汉化组件和字库校验通过。\r\n无需重复安装，可以直接打开游戏。",100);
+            Progress("已就绪。游戏主程序、v1.7.6 资源和字库校验通过。\r\n无需重复安装，可以直接打开游戏。",100);
         } else if (result == Resources.State.NeedsFont || result == Resources.State.CustomFont) {
             apply.Text = "安装字库修正";
             Progress("v1.7.6 资源校验通过。只需修正字库，将自动备份原文件。",0);
@@ -160,6 +160,8 @@ internal sealed class FontFix : Form {
                     } finally { download = null; }
                 }
                 apply.Enabled = false;
+                if (await Task.Run(() => Resources.Check(game,Progress)) != Resources.State.NeedsSetup)
+                    throw new IOException("游戏文件已改变，请重新检查。");
                 apply.Text = "等待原向导";
                 Patch.RequireClosed();
                 Progress("请完成原安装向导并关闭它，随后会自动检查并修正字库。",0);
@@ -172,6 +174,7 @@ internal sealed class FontFix : Form {
                 if (result == Resources.State.NeedsSetup)
                     throw new IOException("未检测到 v1.7.6。请检查原向导与游戏目录。");
             }
+            await Task.Run(() => Resources.RequirePatchedGame(game));
             Progress("正在校验字库并备份…",95);
             var backup = await Task.Run(() => Patch.Fix(Path.Combine(game,Resources.Font),restore));
             Present(restore ? Resources.State.NeedsFont : Resources.State.Ready);

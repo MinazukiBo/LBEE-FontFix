@@ -1,6 +1,6 @@
 # Little Busters! English Edition 中文字库对齐修正
 
-**[下载 LBEE-FontFix.exe（v1.0.0）](https://github.com/MinazukiBo/LBEE-FontFix/releases/download/v1.0.0/LBEE-FontFix.exe)** · [首次发布说明](https://github.com/MinazukiBo/LBEE-FontFix/releases/tag/v1.0.0)
+**[下载 LBEE-FontFix.exe（v1.0.1）](https://github.com/MinazukiBo/LBEE-FontFix/releases/download/v1.0.1/LBEE-FontFix.exe)** · [发布说明](https://github.com/MinazukiBo/LBEE-FontFix/releases/tag/v1.0.1)
 
 适用于 Windows Steam 版。双击 **LBEE-FontFix.exe**，即可检查并修正中文对白中汉字上下错位的问题。需要安装补全和汉化时，工具会从 Oya4me 的 GitHub 获取 v1.7.6 安装器。
 
@@ -11,7 +11,7 @@
 ## 图形界面安装
 
 1. 退出游戏并备份存档。**首次安装补全后请开新档。** [补全作者的说明](https://github.com/suixin0306-crypto/LBEE-Uncensored-Patch/releases/tag/v1.7.6)提到安装向导会提示备份并移走旧存档。仅应用字库修正无需重开。
-2. 从 [Releases](https://github.com/MinazukiBo/LBEE-FontFix/releases/tag/v1.0.0) 下载 **LBEE-FontFix.exe** 到可写目录，双击打开。只需要这一个文件。程序未进行代码签名，可核对下方 SHA-256 或从源码构建。
+2. 从 [Releases](https://github.com/MinazukiBo/LBEE-FontFix/releases/tag/v1.0.1) 下载 **LBEE-FontFix.exe** 到可写目录，双击打开。只需要这一个文件。程序未进行代码签名，可核对下方 SHA-256 或从源码构建。
 3. 核对识别出的 Steam 游戏目录。需要手动选择时，点“浏览”并选择包含 `LITBUS_WIN32.exe` 的目录。
 4. 按界面提示点“一键安装”。若 v1.7.6 资源校验通过，则跳过下载，直接显示“安装字库修正”或“已就绪”。首次安装会从作者的 GitHub 下载约 1.03 GB 的安装器，验证 SHA-256 后打开原向导。在原向导里确认同一个游戏目录并处理存档提示。完成后关闭向导，先别启动游戏。
 5. 等到显示“已就绪”再打开游戏。若发现其他补全版本或安装残留，请保留备份，查阅补全作者的安装说明。
@@ -24,16 +24,17 @@
 
 打开程序会自动检查。只有点击安装或撤销按钮才会开始修改。选择“仅撤销字库修正”可恢复修正前的中文字库，保留汉化和补全。
 
-单独修正或撤销字库时，工具会在游戏的 `files` 目录保留 `FONT.PAK.before-*.bak`。遇到未知字库会停止。已安装补全时，工具在后台读取约 6 GB 数据，校验 12 个文件的 SHA-256，包括剧情脚本、语音、图片、汉化 DLL 和字库。支持独立汉化及补全包内置汉化的两种已知 `OTHCG.PAK`。
+单独修正或撤销字库时，工具会在游戏的 `files` 目录保留 `FONT.PAK.before-*.bak`。遇到未知字库会停止。已安装补全时，工具在后台读取约 6 GB 数据，校验游戏主程序和 12 个资源文件的 SHA-256，包括剧情脚本、语音、图片、汉化 DLL 和字库。支持独立汉化及补全包内置汉化的两种已知 `OTHCG.PAK`。
 
 ### 校验范围和其他模组
 
-- “已就绪”表示上述资源通过校验。v1.0.0 在此状态下只检查 `LITBUS_WIN32.exe` 是否存在。游戏主程序是否匹配、是否能启动和存档是否兼容，需要单独确认。
-- 看到“一键安装”时，请先确认游戏来源和已有模组。v1.0.0 可能把其他模组改过的 `SCRIPT.PAK` 识别为待安装补全。首次部署会替换剧情、语音和图片等文件。如有其他模组，请先单独备份并核对兼容性。
+- v1.0.1 在所有安装状态下都校验游戏主程序。若已经显示“已就绪”，无需重装汉化、补全或字库。文件校验无法判断游戏能否启动或旧存档是否兼容。
+- 首次安装仅接受已识别的 Steam 原版剧情脚本或 Jack-Myth 独立汉化脚本。遇到未知的 `SCRIPT.PAK` 或不匹配的 `LITBUS_WIN32.exe` 时，工具会停止并显示文件名。请保留现有文件和备份，先核实游戏版本及模组来源。
+- 首次安装会替换剧情、语音和图片等文件。程序无法识别所有图片及其他模组，请在安装前单独备份。原向导里务必选择刚刚检查过的目录。
 
 ## 修改范围
 
-v1.0.0 检查了 8 个字号的 10,899 个补入或重绘字形。以同字号原有汉字的垂直中心中位数为参照，用 7 组透明度阈值复核偏差。以 28 号对白里的“搜寻队员”为例，“寻”和“员”各下移 1 像素，与“搜”和“队”对齐。
+字库修正检查了 8 个字号的 10,899 个补入或重绘字形。以同字号原有汉字的垂直中心中位数为参照，用 7 组透明度阈值复核偏差。以 28 号对白里的“搜寻队员”为例，“寻”和“员”各下移 1 像素，与“搜”和“队”对齐。
 
 相对汉化原版，共调整 2,184 个字形，涉及 1,468 个不同汉字。字形图片、字宽和字符映射保持原样。
 
@@ -45,7 +46,7 @@ v1.0.0 检查了 8 个字号的 10,899 个补入或重绘字形。以同字号�
 
 | 校验对象 | SHA-256 |
 | --- | --- |
-| LBEE-FontFix.exe v1.0.0 | `4C453AEEA3257977848B8FB0292F3B8D3BC5A36FA41AB6C95620D32914A6792B` |
+| LBEE-FontFix.exe v1.0.1 | `96E368050311F43A0D34A14DFBC47E0B9D7E27726CAFA0243C344E5F3DA26ED5` |
 | 原作者 v1.7.6 安装器 | `570064BA249594A96495995AD65F0F6D08BEA40348B4B06F920EC1082E5AC4C6` |
 | 修正前 FONT.PAK | `3FFF3BB234B3954FB6A4F78CB12CAA8955326AA5B83E296E3292C447ADDFCD04` |
 | 修正后 FONT.PAK | `2E0C007A52DF65461A51A8D9E0307943D451C5C5FEA5B981DAD4926B7954655D` |
@@ -57,6 +58,10 @@ v1.0.0 检查了 8 个字号的 10,899 个补入或重绘字形。以同字号�
 ```powershell
 & "$env:SystemRoot\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /codepage:65001 /optimize+ /target:winexe /resource:offsets.csv,offsets.csv /out:LBEE-FontFix.exe Patch.cs FontFix.cs Agent.cs Resources.cs Download.cs
 ```
+
+### 安装保护回归测试
+
+开发者可在 Windows 上用 Python 3.9 或更高版本运行 `python tools/test_guards.py "D:\SteamLibrary\steamapps\common\Little Busters! English Edition"`，将路径换成本机 Steam 游戏目录。脚本只从该目录读取主程序和剧情脚本，在临时目录中模拟损坏的主程序和同尺寸的未知脚本，检查 `--check` 和 `--deploy` 是否均返回 21 并保留文件原样。
 
 ## 来源与致谢
 

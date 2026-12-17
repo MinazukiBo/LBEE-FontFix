@@ -10,22 +10,26 @@
 
 ## 部署前检查
 
-先用下方脚本的默认模式检查。v1.0.0 的 `0 READY` 只覆盖补全资源和字库，建议额外核对游戏主程序。已测试的 Steam 主程序 `LITBUS_WIN32.exe` 的 SHA-256 为 `047748C47AB636B5A97954688C9CB3D0EE68DE7960166EB427C4E00F6B3F172D`。如不匹配，请报告版本差异。
+v1.0.1 的图形界面和命令行共用以下检查。任何状态下都会校验游戏主程序。命令行首次检查发现主程序或脚本不匹配时返回 21，报告文件名并停止。不要删除原文件、旧备份或绕过检查。
 
-`11 NEEDS_SETUP` 表示尚未确认安装补全。v1.0.0 在此分支没有验证原剧情脚本是否属于其他模组。已测试的 Jack-Myth 独立汉化 `files\SCRIPT.PAK` 的 SHA-256 为 `4FA34B6FD48ECCBAC5398C0F258853A7111626EE8609EA330F95B915CB53BE43`。这个值只用于识别该汉化。遇到来源不明的脚本时先报告，避免自动覆盖。
+| 核对对象 | 使用的指纹 |
+| --- | --- |
+| Steam 主程序 LITBUS_WIN32.exe | SHA-256 047748C47AB636B5A97954688C9CB3D0EE68DE7960166EB427C4E00F6B3F172D |
+| Steam 原版 SCRIPT.PAK | 18,368,940 字节，Steam 清单 SHA-1 93D8FB32703B6FEDA282EE410AC3E8B99933CAB6 |
+| Jack-Myth 独立汉化 SCRIPT.PAK | SHA-256 4FA34B6FD48ECCBAC5398C0F258853A7111626EE8609EA330F95B915CB53BE43 |
+| v1.7.6 补全 SCRIPT.PAK | SHA-256 96EAC18C730013299994CB88B35A3F6AD36633670A72AC2A4BDA8A99F81D7CFF |
+
+只有前两种脚本可进入首次安装流程，还需通过字库、语音和备份检查。已安装补全的脚本会进入完整资源校验。Steam 原版脚本的指纹来自 depot 635941 的清单 2520951571952686434，仅用于识别游戏数据。安装器始终使用 SHA-256 校验。
 
 ## 检查或部署
 
-从 [LBEE-FontFix v1.0.0](https://github.com/MinazukiBo/LBEE-FontFix/releases/download/v1.0.0/LBEE-FontFix.exe) 下载单文件程序，在包含 `LBEE-FontFix.exe` 的可写目录运行。工具不带 `--game` 时会自动查找 Steam 库。以下示例显式指定路径，以便核对同一目录下的游戏主程序和脚本。适用于 Windows PowerShell 5.1 和 PowerShell 7。
+从 [LBEE-FontFix v1.0.1](https://github.com/MinazukiBo/LBEE-FontFix/releases/download/v1.0.1/LBEE-FontFix.exe) 下载单文件程序，在包含 `LBEE-FontFix.exe` 的可写目录运行。工具不带 `--game` 时会自动查找 Steam 库。以下示例显式指定路径，以便核对同一目录下的游戏主程序和脚本。适用于 Windows PowerShell 5.1 和 PowerShell 7。
 
 ```powershell
 $exe = (Resolve-Path -LiteralPath '.\LBEE-FontFix.exe').Path
-if ((Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash -ne '4C453AEEA3257977848B8FB0292F3B8D3BC5A36FA41AB6C95620D32914A6792B') { throw 'EXE 校验失败' }
+if ((Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash -ne '96E368050311F43A0D34A14DFBC47E0B9D7E27726CAFA0243C344E5F3DA26ED5') { throw 'EXE 校验失败' }
 $game = Join-Path ${env:ProgramFiles(x86)} 'Steam\steamapps\common\Little Busters! English Edition'
 $deploy = $false
-$confirmedSteam = $false
-$main = Get-FileHash -LiteralPath (Join-Path $game 'LITBUS_WIN32.exe') -ErrorAction Stop
-if ($main.Hash -ne '047748C47AB636B5A97954688C9CB3D0EE68DE7960166EB427C4E00F6B3F172D') { throw '请核对游戏主程序版本' }
 function Invoke-LBEEFontFix([string]$Mode) {
     $log = [IO.Path]::GetTempFileName()
     $p = Start-Process -FilePath $exe -ArgumentList "$Mode --game `"$game`"" -Wait -PassThru -WindowStyle Hidden -RedirectStandardOutput $log -ErrorAction Stop
@@ -37,17 +41,13 @@ function Invoke-LBEEFontFix([string]$Mode) {
 $code = Invoke-LBEEFontFix '--check'
 if ($code -notin 0,10,11) { throw "检查失败，退出码 $code" }
 if ($deploy -and $code -ne 0) {
-    if ($code -eq 11 -and !$confirmedSteam) {
-        $scriptHash = (Get-FileHash -LiteralPath (Join-Path $game 'files\SCRIPT.PAK') -ErrorAction Stop).Hash
-        if ($scriptHash -ne '4FA34B6FD48ECCBAC5398C0F258853A7111626EE8609EA330F95B915CB53BE43') { throw '请确认是否为干净的 Steam 安装，或核对已有模组' }
-    }
     $code = Invoke-LBEEFontFix '--deploy'
     if ($code -ne 0) { throw "部署失败，退出码 $code" }
     if ((Invoke-LBEEFontFix '--check') -ne 0) { throw '部署后校验失败' }
 }
 ```
 
-- 将 `$game` 设为实际游戏根目录，路径末尾不加反斜杠。用户要求安装时，把 `$deploy` 改为 `$true`。只有独立确认是未安装其他模组的 Steam 原版时，才将 `$confirmedSteam` 改为 `$true`。已识别的独立汉化不需要此选项。
+- 将 `$game` 设为实际游戏根目录，路径末尾不加反斜杠。用户要求安装时，把 `$deploy` 改为 `$true`。
 - 这是 Windows 图形程序。Agent 也可以直接传参数数组 `["--deploy", "--game", "<游戏根目录>"]` 启动 EXE，等待退出并捕获 UTF-8 标准输出。不要仅凭启动成功判断部署成功。
 - 无参数启动会弹出图形向导。命令行模式不调用原图形向导。
 - 首次安装补全需要 64 位 7-Zip 位于 `%ProgramFiles%\7-Zip\7z.exe`，并预留游戏盘 12 GiB 及下载目录约 1.03 GB。已安装补全时，检查和字库修正无需 7-Zip 或联网。不要把 Agent 超时设得短于下载与合并用时。
@@ -66,7 +66,7 @@ if ($deploy -and $code -ne 0) {
 | 23 | 原版安装器下载或校验失败。检查网络、写入权限和原文件来源。 |
 | 24 | 暂存、语音合并、文件替换或最终校验失败。保留日志和备份，检查回滚结果。 |
 
-校验覆盖 12 个文件，包括剧情、语音、图片、字库和汉化 DLL。只验证已知版本的文件，未验证游戏内显示或存档兼容性。对其他模组或资源版本，校验不匹配也可能表示版本差异，请勿自动强制覆盖。
+就绪校验覆盖游戏主程序和 12 个资源文件，包括剧情、语音、图片、字库和汉化 DLL。只验证已知版本的文件，未验证游戏内显示或存档兼容性。对其他模组或资源版本，校验不匹配也可能表示版本差异，请勿自动强制覆盖。
 
 首次部署会用已校验的原包提取资源和语音合并工具，在游戏目录内的独立暂存目录合并语音、修正字库并校验，再依次替换文件。变动前的文件保存在 `files\LBEE_ZH_H_backup` 和 `files\VOICE0.PAK.bak`。只修字库时备份为 `files\FONT.PAK.before-apply-*.bak`。替换出错时程序会尝试回滚，意外断电或强制终止时无法保证回滚。发现 `STAGING_REMAINS`、回滚错误或未知备份时请先报告，勿自行删除。
 
