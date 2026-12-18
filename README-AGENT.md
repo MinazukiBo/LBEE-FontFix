@@ -1,23 +1,25 @@
 # Agent 检查、安装与撤销
 
-本文适用于 [v1.1.1 正式版](https://github.com/MinazukiBo/LBEE-FontFix/releases/tag/v1.1.1) 及[对应源码构建](docs/BUILD.md)。请先核对 README 中的版本与摘要。目标为 Windows x64 上的 Steam 正版 Little Busters! English Edition。单文件程序自带运行环境，首次运行会解压到临时目录。安装包和续传记录放在用户启动的 EXE 旁。
+本文适用于 [v1.1.2 正式版](https://github.com/MinazukiBo/LBEE-FontFix/releases/tag/v1.1.2) 及[对应源码构建](docs/BUILD.md)。请先核对 README 中的版本与摘要。目标为 Windows x64 上的 Steam 正版 Little Busters! English Edition。单文件程序自带运行环境，首次运行会解压到临时目录。安装包和续传记录放在用户启动的 EXE 旁。
 
 `jack` 固定安装 Jack-Myth 2026.10.1，`full` 固定安装 Oya4me v1.7.6。Jack-Myth 2026.12.19 已在生成字库时修正字体浮动，超出本工具支持范围。发现未识别的脚本或字库时停止，不要强行套用旧表。仅凭校验失败无法判断具体版本。
 
-**请勿向旧版传递 v1.1.1 的指令。** 历史文件 `LBEE-FontFix.exe` 对应 [v1.0.1](https://github.com/MinazukiBo/LBEE-FontFix/blob/v1.0.1/README-AGENT.md)，SHA-256 为 `96E368050311F43A0D34A14DFBC47E0B9D7E27726CAFA0243C344E5F3DA26ED5`。v1.1.1 的文件名不同，不能用旧版摘要校验新构建。
+**请勿向旧版传递 v1.1.2 的指令。** v1.0.0 和 v1.0.1 都使用过文件名 `LBEE-FontFix.exe`，不能仅凭文件名判断版本。请从本版发布页获取 `LBEE-FontFix-v1.1.2.exe`，并核对[对应版本的 SHA-256](docs/BUILD.md)。
 
 ## 可复制给 Agent 的只读指令
 
-> 请核对 v1.1.1 的来源和 Steam 目录，只运行 `--check`。报告实际路径、识别出的版本、排版状态、可撤销记录、退出码及未能验证的项目，然后停止。不要安装、撤销、启动或终止游戏，不要改动存档或删除备份。
+> 请核对 v1.1.2 的来源和 Steam 目录，只运行 `--check`。报告实际路径、识别出的版本、排版状态、可撤销记录、退出码及未能验证的项目，然后停止。不要安装、撤销、启动或终止游戏，不要改动存档或删除备份。
 
-只有用户明确授权具体路线和目标后才执行对应的一条写入命令。授权仅限排版时，即使返回 11 也不得改装汉化。开始前请用户退出游戏。独立汉化和补全会修改脚本，旧存档可能不兼容，请用户提前另行备份并在安装后开新档。工具不读写存档，不代替用户处理旧档。
+只有用户明确授权具体路线和目标后才执行对应的一条写入命令。授权仅限排版时，即使返回 11 也不得改装汉化。开始前请用户退出游戏。
+
+仅修正或撤销排版只更换字库。安装独立汉化或补全包会更换剧情脚本，旧存档可能无法读取，建议安装后开新档。撤销汉化会恢复安装前的剧情脚本，安装后新建或覆盖的存档可能无法读取。安装或撤销汉化前请提醒用户自行备份存档。工具不读写、备份或转换存档，不能根据游戏文件检查结果推断读档兼容性。
 
 ## 只读检查
 
 在程序所在目录运行。将 `$game` 替换为实际游戏根目录，末尾不加反斜杠。PowerShell 5.1 和 7 均可使用。图形程序须等待退出并捕获 UTF-8 标准输出。
 
 ```powershell
-$exe = (Resolve-Path -LiteralPath '.\LBEE-FontFix-v1.1.1.exe').Path
+$exe = (Resolve-Path -LiteralPath '.\LBEE-FontFix-v1.1.2.exe').Path
 $game = 'D:\LBEE 测试副本'
 function Invoke-LBEEFontFix([string]$Action, [string]$Mode) {
     $log = [IO.Path]::GetTempFileName()
@@ -54,6 +56,7 @@ $code = Invoke-LBEEFontFix check
 | `STATE Steam / Jack / Full` | 原版、独立汉化或补全包。`ALIGNED` 表示目标字库已就绪，`UNALIGNED` 表示尚未修正 |
 | `UNDO jack / full / font` | 本次检查可选的撤销模式。没有相应记录就不能撤销该操作 |
 | `DOWNLOAD …` | 正在连接、准备续传或核对完整缓存。字节数表示本地已有进度，服务器可能改为返回完整文件 |
+| `NOTICE …` | 操作提示。工具不会等待用户确认或自动备份存档，请在执行命令前告知风险 |
 | 0 | 检查或安装成功的末行为 `0 READY`，撤销成功为 `0 RESTORED` |
 | 10 | `--check` 识别到已支持的汉化，可选择仅修排版 |
 | 11 | `--check` 识别到 Steam 原版，需用户选择汉化路线 |

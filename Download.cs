@@ -22,9 +22,9 @@ internal static class Download {
         if (mode!=Mode.Jack && mode!=Mode.Full) throw new ArgumentOutOfRangeException("mode");
         string size=mode==Mode.Jack ? "33 MB" : "1.03 GB";
         string source=local ? "使用本地安装包" : "在线安装";
-        string work=mode==Mode.Jack ? "复制部分游戏本体文件，并备份要替换的文件" :
-            "复制部分游戏本体文件、合并语音并备份原文件";
-        return "补丁约 "+size+"（"+source+"）。\n安装时会"+work+"。\n请在游戏所在盘另留至少 "+
+        string work=mode==Mode.Jack ? "临时复制部分游戏本体文件并备份原文件" :
+            "临时复制部分游戏本体文件、合并语音并备份原文件";
+        return "补丁约 "+size+"（"+source+"）。\n安装时需要"+work+"。\n请在游戏所在盘另留至少 "+
             (RequiredBytes(mode,local)/1073741824L)+" GiB 可用空间。";
     }
     internal static void RequireSpace(Mode mode, bool local, long available) {

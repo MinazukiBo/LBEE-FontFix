@@ -209,7 +209,7 @@ public sealed partial class MainWindow : Window
     }
 
     private static string StateText(Snapshot state) => state.Kind == Kind.Steam ? "Steam 原版，尚未汉化" :
-        (state.Kind == Kind.Full ? "已安装补全包汉化" : "已安装独立汉化") +
+        (state.Kind == Kind.Full ? "Oya4me v1.7.6" : "Jack-Myth 2026.10.1") +
         (state.Fixed ? "，排版已修正" : "，尚未修正排版");
 
     private void RefreshView()
@@ -227,14 +227,14 @@ public sealed partial class MainWindow : Window
             else
                 StatusLine(String.IsNullOrWhiteSpace(Location.Text) ? "请选择游戏目录" : "按 Enter 或 F5 检查这个目录",
                            "\uE946", "TextFillColorSecondaryBrush");
-            Hint.Text = hasError ? failure : "选择目录后会自动检查游戏文件，确认操作后才会修改文件。";
+            Hint.Text = hasError ? failure.TrimEnd('。') : "选择目录后自动检查游戏文件，确认操作后才会修改";
             return;
         }
 
         var s = current.State;
         var history = current.History;
         var warning = current.Warning;
-        if (history.PreviousError != null) warning = "之前的备份有问题，暂时无法撤销整次安装。请点“查看详情”。";
+        if (history.PreviousError != null) warning = "之前的备份无法通过检查，暂时无法撤销整次安装。请点“查看详情”";
         StatusLine(StateText(s), warning == null ? "\uE73E" : "\uE7BA",
                    warning == null ? "SystemFillColorSuccessBrush" : "SystemFillColorCautionBrush");
         var availability = new RouteState(current, mode);
@@ -243,26 +243,26 @@ public sealed partial class MainWindow : Window
         string message;
         if (availability.Apply)
         {
-            message = mode == Mode.Font ? "工具会先备份中文字库。修正后可继续使用原存档。" :
-                "工具只备份游戏文件。请另行备份存档，安装后开新档。";
+            message = mode == Mode.Font ? "本次只备份并修改中文字库，不会改动存档文件" :
+                "安装后旧存档可能无法读取，请先自行备份存档";
         }
         else
         {
             message = mode switch
             {
-                Mode.Font when s.Fixed => "排版已修正，无需再次操作。",
-                Mode.Font when s.Kind == Kind.Steam => "请先选择“独立汉化”或“补全包汉化”。两项都包含排版修正。",
-                Mode.Jack when s.Kind != Kind.Steam => "“独立汉化”只适用于尚未汉化的 Steam 原版。",
-                Mode.Full when s.Kind == Kind.Full => "补全包已经安装，无需重复操作。",
+                Mode.Font when s.Fixed => "排版已修正，无需重复操作",
+                Mode.Font when s.Kind == Kind.Steam => "请先选择“独立汉化”或“补全包汉化”，两项都包含排版修正",
+                Mode.Jack when s.Kind != Kind.Steam => "“独立汉化”只适用于尚未汉化的 Steam 原版",
+                Mode.Full when s.Kind == Kind.Full => "补全包已安装，无需重复操作",
                 _ => availability.Reason
             };
             if (Undo.IsEnabled) message = mode == Mode.Font
-                ? "点“仅撤销排版”可恢复原来的字库，保留汉化。"
-                : "点左下角的撤销按钮，可恢复安装前的游戏文件。";
+                ? "“仅撤销排版”只恢复字库，保留当前汉化"
+                : "撤销会恢复安装前的剧情脚本，请先自行备份存档";
             else if (history.Top != null && history.Top.Mode != mode)
-                message += " 上一次操作是“" + RouteNames[(int)history.Top.Mode] + "”。";
+                message += "\n上一次操作是“" + RouteNames[(int)history.Top.Mode] + "”";
         }
-        Hint.Text = warning ?? message;
+        Hint.Text = (warning ?? message)?.TrimEnd('。') ?? "";
     }
 
     private void SetBusy(bool value)
@@ -298,7 +298,7 @@ public sealed partial class MainWindow : Window
             Dismiss.Visibility = canCancel ? Visibility.Collapsed : Visibility.Visible;
             Cancel.IsEnabled = canCancel && !download.IsCancellationRequested;
             if (download != null)
-                Hint.Text = canCancel ? "取消或断线后，等进度保存完毕，再选同一项安装即可尝试续传。" : "请等操作完成，期间不要启动游戏或改动游戏文件。";
+                Hint.Text = canCancel ? "点“取消下载”后，请等工具提示是否已保存进度再关闭" : "操作完成前，请勿启动游戏或改动游戏文件";
         });
     }
 
@@ -311,7 +311,7 @@ public sealed partial class MainWindow : Window
         SetBusy(true);
         Details.Visibility = Visibility.Collapsed;
         StatusLine("正在检查游戏文件…", "\uE895", "TextFillColorSecondaryBrush");
-        Hint.Text = "正在检查，游戏文件不会被修改。";
+        Hint.Text = "检查期间不会修改游戏文件";
         ProgressLabel.Text = "正在检查游戏目录…";
         try
         {
@@ -365,10 +365,9 @@ public sealed partial class MainWindow : Window
     private async void About_Click(object sender, RoutedEventArgs e)
     {
         await Dialog("LBEE FontFix",
-            "适用于 Little Busters! English Edition（Steam）。\n\n" +
-            "支持 Jack-Myth 2026.10.1 和 Oya4me v1.7.6。\n" +
-            "Jack-Myth 2026.12.19 已修正排版，无需再用本工具。\n\n" +
-            "排版修正无需联网。续传补丁时，请从原目录打开工具。\n\n" +
+            "适用于 Steam 版《Little Busters! English Edition》。\n\n" +
+            "可安装 Jack-Myth 2026.10.1 独立汉化或 Oya4me v1.7.6 补全包。\n已安装其中一版时，可离线修正排版。\n\n" +
+            "Jack-Myth 2026.12.19 已修正排版，无需使用本工具。\n\n" +
             "游戏版权归 Key / VISUAL ARTS 所有。",
             titleTemplate: (DataTemplate)Root.Resources["AboutTitle"]);
     }
@@ -388,7 +387,7 @@ public sealed partial class MainWindow : Window
             }
             var history = current.History;
             text += history.Top == null ? "本工具在这个游戏目录下没有可撤销的操作。" :
-                "上一次操作是“" + RouteNames[(int)history.Top.Mode] + "”。\n备份目录\n" + history.Root;
+                "上一次操作是“" + RouteNames[(int)history.Top.Mode] + "”。\n游戏文件备份目录（不含存档）\n" + history.Root;
             if (history.Top?.Bundled == true) text += "\n\n要保留汉化，请选“仅修正排版”，再点“仅撤销排版”。";
             if (history.PreviousError != null) text += "\n\n之前的备份有问题，暂时无法撤销整次安装。\n" + history.PreviousError;
             if (current.Warning != null) text += "\n\n" + current.Warning;
@@ -409,13 +408,21 @@ public sealed partial class MainWindow : Window
 
     private static string Describe(Mode mode, bool undo, bool local)
     {
-        if (undo) return mode == Mode.Font ? "将恢复修正前的字库，保留现有汉化和存档。" :
-            "将恢复安装前的游戏文件，并移除本次安装新增的文件。存档不会改变。";
-        if (mode == Mode.Font) return "将备份中文字库并调整汉字的上下位置。剧情、图片、语音和存档都不变。";
-        return Download.SpaceInfo(mode, local) + "\n\n" + (mode == Mode.Jack ?
-            "将安装 Jack-Myth 2026.10.1 旧版汉化。\n如需最新版，请取消并前往原作者的发布页。\n\n请按 Jack-Myth 窗口的提示按键。若要求另选目录，请取消。\n进入游戏后选择英文即可显示中文。" :
-            "将安装 Oya4me v1.7.6，补全剧情、图片和语音，并修正排版。") +
-            "\n\n请退出游戏并备份存档。旧档可能不兼容，安装后请开新档。";
+        if (mode == Mode.Font)
+            return (undo ? "将恢复修正前的中文字库，保留当前汉化。" :
+                "将先备份中文字库，再调整对白中部分汉字的上下位置。") +
+                "\n此操作不会更换剧情脚本，也不会改动存档文件。\n\n请先退出游戏。";
+        if (undo)
+            return "将恢复安装前的游戏文件（包括剧情脚本），并移除本次安装新增的文件。" +
+                "\n\n用当前汉化版本新建或覆盖的存档，撤销后可能无法读取。" +
+                "\n请先退出游戏并自行备份存档。撤销无法找回已被覆盖的存档。";
+        string package = mode == Mode.Jack ?
+            "将安装 Jack-Myth 2026.10.1 旧版汉化并修正排版。" :
+            "将安装 Oya4me v1.7.6 补全包并修正排版。";
+        string steps = mode == Mode.Jack ?
+            "\n\n请按 Jack-Myth 窗口的提示按键。\n如果弹窗要求另选游戏目录，请取消安装。" : "";
+        return package + "\n\n安装会更换剧情脚本，旧存档可能无法读取。\n请先退出游戏并自行备份存档。安装后建议开新档。" +
+            "\n\n" + Download.SpaceInfo(mode, local) + steps;
     }
 
     private async Task Change(bool undo)
@@ -446,7 +453,13 @@ public sealed partial class MainWindow : Window
                 if (needsPackage && local != Download.HasLocalPackage(mode))
                     throw new IOException("工具旁的安装包有变化。请重新选择操作，核对所需空间。");
                 op.Execute(mode, undo, tokenSource.Token, Packages.Build);
-                return op.Warning ?? ("游戏文件备份和撤销记录保存在\n" + op.History.Root);
+                if (op.Warning != null) return op.Warning;
+                if (undo) return mode == Mode.Font ? "已恢复修正前的中文字库，汉化版本未变。" :
+                    "已恢复安装前的游戏文件。工具没有改动存档文件。";
+                string next = mode == Mode.Font ? "已修正排版，剧情脚本和存档文件未改动。" :
+                    (mode == Mode.Jack ? "进入游戏后请选择英文，游戏会显示简体中文。\n" : "") +
+                    "剧情脚本已更换，建议开新档。";
+                return next + "\n\n游戏文件备份目录（不含存档）\n" + op.History.Root;
             });
             title = label + "完成";
         }

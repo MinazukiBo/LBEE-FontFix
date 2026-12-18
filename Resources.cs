@@ -88,7 +88,7 @@ internal static class Resources {
                 actual = BitConverter.ToString(sha.ComputeHash(input)).Replace("-","");
         }
         if (actual != expected && key == Script)
-            throw new IOException("无法识别剧情文件 SCRIPT.PAK。请确认所选目录是 Steam 原版、Jack-Myth 2026.10.1 或 Oya4me v1.7.6。Jack-Myth 2026.12.19 已修正排版，无需再用本工具。");
+            throw new IOException("无法识别剧情文件 SCRIPT.PAK。本工具仅支持 Steam 原版、Jack-Myth 2026.10.1 和 Oya4me v1.7.6。若已安装 Jack-Myth 2026.12.19，无需再修正排版。");
         if (actual != expected) throw new IOException("以下文件与 Steam 原版不符，请核对游戏目录和已装补丁：" + key);
     }
     internal static Snapshot Inspect(string game, Action<string,int> progress) {
@@ -161,6 +161,6 @@ internal sealed class Snapshot {
         if (Resources.Exists(Resources.At(game,Resources.Backup)) ||
             Resources.Exists(Resources.At(game,Resources.Voice+".bak")) ||
             Resources.Exists(Resources.At(game,"files/template")))
-            throw new IOException("发现旧备份或模板，已停止安装。请保留这些文件，先核对原来的汉化版本。");
+            throw new IOException("发现旧版备份或模板，暂时无法安装汉化。请保留这些文件，先核对已安装的补丁版本。");
     }
 }

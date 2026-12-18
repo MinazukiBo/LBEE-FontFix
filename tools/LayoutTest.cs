@@ -44,6 +44,32 @@ public sealed partial class MainWindow
                     throw new Exception("Missing upstream version for "+entry.Item2);
             }
             lines.Add("OK version labels, accessible help and both installation prompts");
+            foreach (bool undo in new[]{false, true})
+            {
+                var font = Describe(Mode.Font, undo, false);
+                if (!font.Contains("不会更换剧情脚本") || !font.Contains("不会改动存档文件") ||
+                    font.Contains("开新档") || font.Contains("继续使用原存档"))
+                    throw new Exception("Font-only message must describe the scope, not promise save compatibility");
+                foreach (var mode in new[]{Mode.Jack, Mode.Full})
+                foreach (bool local in new[]{false, true})
+                {
+                    var prompt = Describe(mode, undo, local);
+                    if (!prompt.Contains("剧情脚本") || !prompt.Contains("备份存档") ||
+                        !prompt.Contains("可能无法读取") ||
+                        !prompt.Contains(undo ? "新建或覆盖" : "开新档"))
+                        throw new Exception("Missing save warning for "+mode+" undo="+undo);
+                }
+            }
+            foreach (var row in rows)
+            {
+                var help = Microsoft.UI.Xaml.Automation.AutomationProperties.GetHelpText(row);
+                var note = (TextBlock)((Grid)row.Content).Children[2];
+                if (note.Text.EndsWith("。") || help.EndsWith("。"))
+                    throw new Exception("Trailing full stop in a short option for "+row.Name);
+                if (!help.Contains(row == FontOnly ? "不修改存档文件" : "备份存档"))
+                    throw new Exception("Missing accessible save guidance for "+row.Name);
+            }
+            lines.Add("OK save wording for font, install, undo and accessible help");
             foreach (var theme in new[]{ElementTheme.Light, ElementTheme.Dark})
             {
                 Root.RequestedTheme = theme;

@@ -1,6 +1,8 @@
 """Read-only checks for the annotated offset table, font and optional v1.0.1 release."""
 import argparse
 import csv
+import re
+import xml.etree.ElementTree as ET
 from collections import Counter
 from hashlib import sha256
 from pathlib import Path
@@ -46,8 +48,17 @@ def verify_table(rows):
     table = "Offset,Shift\n" + "".join(f"{pos},{v}\n" for pos, v, _, _ in rows)
     require(sha256(table.encode("ascii")).hexdigest() ==
             "c6ab24736af5c06044a106ca5b8ae6f9e725909fca8aad3af305757cc3c15866", "Offset/Shift changed")
+    # Keep the two unversioned releases separate from the current player download.
+    build = (ROOT / "docs/BUILD.md").read_text("utf-8")
+    require(f"LBEE-FontFix.exe v1.0.1 | `{RELEASE}`".lower() in build.lower(),
+            "Missing v1.0.1 EXE digest in docs/BUILD.md")
+    name = ET.parse(ROOT / "WinUI/LBEE.WinUI.csproj").findtext(".//AssemblyName") + ".exe"
+    entry = re.search(re.escape(name) + r" \| `([a-fA-F0-9]{64})`", build)
+    require(entry is not None, f"Missing {name} digest in docs/BUILD.md")
     for doc in ("README.md", "README-AGENT.md"):
-        require(RELEASE in (ROOT / doc).read_text("utf-8").lower(), f"Missing EXE digest in {doc}")
+        require(name in (ROOT / doc).read_text("utf-8"), f"Missing {name} in {doc}")
+    require(entry[1].lower() in (ROOT / "README.md").read_text("utf-8").lower(),
+            "Player download digest differs from docs/BUILD.md")
 
 
 def verify_release(path):

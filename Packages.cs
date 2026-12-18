@@ -105,7 +105,7 @@ internal static class Packages {
                 string main = Path.Combine(stage,Resources.Exe);
                 Operations.Copy(Path.Combine(game,Resources.Exe),main,Resources.BaseExe);
                 string luck = Resources.At(tools,"Files/lucksystem.exe"), cz = Resources.At(tools,"Files/czutil.exe");
-                progress("请按 Jack-Myth 窗口的提示按键。若要求另选目录，请取消。",0);
+                progress("请按 Jack-Myth 窗口的提示按键，若要求另选游戏目录，请取消安装",0);
                 using (var stagedExe = File.OpenRead(main))
                 using (var a = File.OpenRead(luck))
                 using (var b = File.OpenRead(cz)) {
