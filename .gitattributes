@@ -6,4 +6,5 @@
 *.png binary
 *.xaml text eol=lf
 *.csproj text eol=lf
+*.manifest text eol=lf
 WinUI/packages.lock.json text eol=lf
