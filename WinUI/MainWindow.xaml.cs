@@ -32,6 +32,7 @@ public sealed partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "Assets", "FontFix.ico"));
         ExtendsContentIntoTitleBar = true;
         SetTitleBar(TopBar);
         AppWindow.Closing += (_, args) => args.Cancel = busy || showingDialog;
@@ -335,7 +336,7 @@ public sealed partial class MainWindow : Window
         finally { SetBusy(false); RevealFolder(); }
     }
 
-    private async Task<bool> Dialog(string title, string text, string primary = null)
+    private async Task<bool> Dialog(string title, string text, string primary = null, DataTemplate titleTemplate = null)
     {
         if (showingDialog) return false;
         showingDialog = true;
@@ -344,7 +345,9 @@ public sealed partial class MainWindow : Window
             var dialog = new ContentDialog
             {
                 XamlRoot = Root.XamlRoot,
+                RequestedTheme = Root.ActualTheme,
                 Title = title,
+                TitleTemplate = titleTemplate,
                 Content = new ScrollViewer
                 {
                     MaxHeight = Math.Max(120, Root.ActualHeight - 220),
@@ -361,11 +364,13 @@ public sealed partial class MainWindow : Window
 
     private async void About_Click(object sender, RoutedEventArgs e)
     {
-        await Dialog("关于 LBEE FontFix",
-            "v1.1.0   ·   WinUI 3\n\n适用于 Little Busters! English Edition。\n\n" +
-            "支持 Jack-Myth 2026.10.1 和 Oya4me v1.7.6。Jack-Myth 2026.12.19 已自带排版修正，无需叠加本工具。\n\n" +
-            "游戏版权归 Key / VISUAL ARTS 所有。\n\n" +
-            "安装包下载中断后，请保留工具目录中的续传记录。仅修正排版无需下载。");
+        await Dialog("LBEE FontFix",
+            "适用于 Little Busters! English Edition（Steam）。\n\n" +
+            "支持 Jack-Myth 2026.10.1 和 Oya4me v1.7.6。\n" +
+            "Jack-Myth 2026.12.19 已自带排版修正，无需叠加本工具。\n\n" +
+            "仅修正排版可离线完成。下载中断后，请保留工具目录中的续传记录。\n\n" +
+            "游戏版权归 Key / VISUAL ARTS 所有。",
+            titleTemplate: (DataTemplate)Root.Resources["AboutTitle"]);
     }
 
     private async void Details_Click(object sender, RoutedEventArgs e)

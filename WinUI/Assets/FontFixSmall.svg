@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <title>LBEE FontFix</title>
+  <defs>
+<radialGradient id="ball" cx="37%" cy="18%" r="72%"><stop offset="0%" stop-color="#ffffff"/><stop offset="45%" stop-color="#fbfdff"/><stop offset="74%" stop-color="#dfedff"/><stop offset="100%" stop-color="#94aed7"/></radialGradient>
+    <linearGradient id="back" x1="0%" y1="0%" x2="10%" y2="100%">
+      <stop offset="0%" stop-color="#3a81ec"/>
+      <stop offset="100%" stop-color="#132f85"/>
+    </linearGradient>
+    <linearGradient id="paper" x1="0%" y1="0%" x2="90%" y2="100%">
+      <stop offset="0%" stop-color="#f5faff"/>
+      <stop offset="38%" stop-color="#b6dfff"/>
+      <stop offset="70%" stop-color="#f1f9ff"/>
+      <stop offset="100%" stop-color="#93beef"/>
+    </linearGradient>
+    <linearGradient id="right" x1="72%" y1="0%" x2="14%" y2="100%">
+      <stop offset="0%" stop-color="#68d4ff"/>
+      <stop offset="38%" stop-color="#238bfa"/>
+      <stop offset="76%" stop-color="#1959cb"/>
+      <stop offset="100%" stop-color="#143ab2"/>
+    </linearGradient>
+    <linearGradient id="left" x1="10%" y1="0%" x2="90%" y2="100%">
+      <stop offset="0%" stop-color="#5dc6ff"/>
+      <stop offset="48%" stop-color="#318bf9"/>
+      <stop offset="100%" stop-color="#1742bd"/>
+    </linearGradient>
+    <linearGradient id="red" x1="20%" y1="0%" x2="80%" y2="100%">
+      <stop offset="0%" stop-color="#ff8162"/>
+      <stop offset="52%" stop-color="#ff5648"/>
+      <stop offset="100%" stop-color="#ec183f"/>
+    </linearGradient>
+    <linearGradient id="spine">
+      <stop offset="0" stop-color="#12389e" stop-opacity="0"/>
+      <stop offset=".5" stop-color="#062575" stop-opacity=".48"/>
+      <stop offset="1" stop-color="#1d54bc" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <circle cx="128" cy="109" r="99" fill="url(#ball)" stroke="#93afd9" stroke-width="5"/>
+  <path fill="none" stroke="#ec343e" stroke-width="10" stroke-linecap="round" d="M73 98Q137 71 161 18"/>
+  <path fill="none" stroke="#ef323c" stroke-width="12" stroke-linecap="round" d="M84 78L88 91L104 95M108 61L114 74L130 77M130 40L137 52L151 53M142 21L153 29L166 27"/>
+  <path fill="url(#back)" d="M9 108Q9 102 18 103Q84 111 128 141Q183 112 238 103Q247 102 247 108V207Q247 212 239 213Q175 217 132 244Q128 247 124 244Q74 216 17 213Q9 212 9 207Z"/>
+  <path fill="url(#paper)" d="M18 94Q18 87 29 89Q83 95 128 127Q171 96 227 89Q238 87 238 94V194Q170 200 128 230Q84 200 18 194Z"/>
+  <path fill="url(#left)" d="M128 123Q96 89 42 77Q32 75 32 85V175Q32 179 40 180Q100 191 128 226Z"/>
+  <path fill="url(#right)" d="M128 123Q160 89 214 77Q224 75 224 85V175Q224 179 216 180Q156 191 128 226Z"/>
+  <path fill="url(#spine)" d="M104 102L128 123L152 102V204L128 226L104 204Z"/>
+  <path fill="url(#red)" d="M160 97Q175 88 196 82V159L179 153L160 173Z"/>
+</svg>

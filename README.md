@@ -1,3 +1,5 @@
+<img src="WinUI/Assets/FontFix.png" alt="" align="right" width="72" height="72">
+
 # LBEE FontFix · 简体中文汉化与排版修正
 
 适用于 Windows 版 **Little Busters! English Edition**（Steam）。如果同一行对白里的汉字忽高忽低，可以单独修正兼容版本的中文字库，保留现有剧情、语音和存档。
@@ -15,7 +17,7 @@
 
 ## 下载与安装
 
-请下载 **`LBEE-FontFix-v1.1.0.exe`**。窗口标题显示“v1.1.0”，文件属性中的产品版本为 `1.1.0`。这一版采用 WinUI 3，修复了多次中断后丢失新增下载进度的问题。
+请下载 **`LBEE-FontFix-v1.1.0.exe`**。正式版图标是一颗棒球和一本翻开的蓝色书，窗口标题显示“v1.1.0”，文件属性中的产品版本为 `1.1.0`。这一版采用 WinUI 3，修复了多次中断后丢失新增下载进度的问题。
 
 **推荐使用 Windows 10 22H2 或 Windows 11（x64）。** 最低系统内部版本为 19041。可在“设置 → 系统 → 系统信息”中查看 Windows 版本和系统类型。本次实测使用 Windows 11。
 
@@ -103,7 +105,7 @@
 
 | 校验对象 | SHA-256 |
 | --- | --- |
-| LBEE-FontFix-v1.1.0.exe | `05f994a8e189372ceecb5c3c18b99c5bb26b4976fcd571885f29169c1027d820` |
+| LBEE-FontFix-v1.1.0.exe | `8d4ebaa44c49f41fb42a6dc7c9cb523576c4b7bc843a19325654767a36bddbbe` |
 | LBEE-FontFix.exe v1.0.1 | `96E368050311F43A0D34A14DFBC47E0B9D7E27726CAFA0243C344E5F3DA26ED5` |
 | Jack-Myth 2026.10.1 Steam ZIP | `AB3DF88EB98C3E03E72B4A567AB0D67B75B8A9E6517F34767DB89611360761D0` |
 | Oya4me v1.7.6 安装器 | `570064BA249594A96495995AD65F0F6D08BEA40348B4B06F920EC1082E5AC4C6` |

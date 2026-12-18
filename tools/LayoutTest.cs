@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Media.Imaging;
 
 namespace LBEE.Desktop;
 
@@ -46,6 +47,13 @@ public sealed partial class MainWindow
             foreach (var theme in new[]{ElementTheme.Light, ElementTheme.Dark})
             {
                 Root.RequestedTheme = theme;
+                await Task.Delay(225);
+                if (AppMark.Source is not BitmapImage icon || icon.PixelWidth == 0 ||
+                    AppMark.ActualWidth < 1 || AppMark.ActualHeight != AppMark.ActualWidth ||
+                    TopBar.IconSource is not BitmapIconSource small || small.ShowAsMonochrome ||
+                    !File.Exists(Path.Combine(AppContext.BaseDirectory,"Assets","FontFix.ico")))
+                    throw new Exception("Window icon or header artwork is missing");
+                lines.Add($"OK {theme} header artwork, title bar and window icon");
                 foreach (var chosen in rows)
                 {
                     chosen.IsChecked = true;

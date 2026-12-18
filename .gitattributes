@@ -4,6 +4,7 @@
 *.exe binary
 *.ico binary
 *.png binary
+*.svg text eol=lf
 *.xaml text eol=lf
 *.csproj text eol=lf
 *.manifest text eol=lf
