@@ -1,0 +1,197 @@
+using System;
+using System.IO;
+using System.Collections.Generic;
+using System.Threading;
+
+internal sealed class Operations {
+    internal readonly Snapshot State;
+    internal readonly History History;
+    internal readonly string Game;
+    readonly Action<string,int> progress;
+    internal Operations(string game, Action<string,int> report) {
+        Game = Path.GetFullPath(game);
+        progress = report;
+        History = new History(Game);
+        State = Resources.Inspect(Game,report);
+        if (History.Top != null) State.RequireSame(History.Top.After);
+    }
+    internal string Identity {
+        get { return State.Fingerprint + "|" + (History.Top == null ? "-" : History.Top.Id); }
+    }
+    internal void Allow(Mode mode, bool undo) {
+        if (!undo) State.Allow(mode,Game);
+        else if (!History.CanUndo(mode))
+            throw new IOException("没有此路线的可用记录，或须先撤销更新的操作。旧版备份不能用于本次撤销。");
+    }
+    internal delegate void Produce(Mode mode,string game,string work,string stage,
+                                   CancellationToken cancel,Action<string,int> progress);
+
+    internal void Execute(Mode mode, bool undo, CancellationToken cancel, Produce produce) {
+        Allow(mode,undo);
+        Patch.RequireClosed();
+        using (var guard = new Mutex(false,"LBEE-FontFix-Deploy")) {
+            bool locked;
+            try { locked = guard.WaitOne(0); } catch (AbandonedMutexException) { locked = true; }
+            if (!locked) throw new IOException("已有操作正在进行。");
+            try {
+                if (!undo && History.Top != null) History.VerifyBackup(History.Top);
+                ExecuteLocked(mode,undo,cancel,produce);
+            }
+            finally { guard.ReleaseMutex(); }
+        }
+    }
+
+    internal static string NewFolder(string parent,string name) {
+        string folder = Path.Combine(parent,name);
+        if (Resources.Exists(folder)) throw new IOException("暂存目录冲突：" + folder);
+        Directory.CreateDirectory(folder);
+        if (!Resources.Exists(folder)) throw new IOException("无法创建 " + folder);
+        return folder;
+    }
+    internal static void Copy(string from,string to,string digest) {
+        Resources.Match(from,digest);
+        if (digest=="-") return;
+        Directory.CreateDirectory(Path.GetDirectoryName(to));
+        Resources.Match(to,"-");
+        File.Copy(from,to,false);
+        Resources.Match(to,digest);
+    }
+
+    void ExecuteLocked(Mode mode, bool undo, CancellationToken cancel, Produce produce) {
+        string id = Guid.NewGuid().ToString("N");
+        string work = NewFolder(Game,".lbee-stage-"+id);
+        bool keep = false;
+        try {
+            string stage = NewFolder(work,"new");
+            Directory.CreateDirectory(Path.Combine(stage,"files"));
+            string[] scope = Resources.Scope(mode);
+            string[] target = State.Fingerprint.Split(',');
+            Layer added = null;
+            if (undo) {
+                var last = History.Top;
+                progress("核对本次备份…",0);
+                History.VerifyBackup(last);
+                if (mode == Mode.Font && last.Bundled) {
+                    Copy(Path.Combine(History.Folder(last),"bundled.font"),Resources.At(stage,Resources.Font),Patch.Before);
+                    target[Array.IndexOf(Resources.Keys,Resources.Font)] = Patch.Before;
+                    last.After = string.Join(",",target);
+                    last.Bundled = false;
+                } else {
+                    target = last.Before.Split(',');
+                    foreach (string k in scope)
+                        Copy(Resources.At(History.Folder(last),k),Resources.At(stage,k),target[Array.IndexOf(Resources.Keys,k)]);
+                    History.Items.RemoveAt(History.Items.Count-1);
+                }
+            } else {
+                added = new Layer {Id=id,Mode=mode,Before=State.Fingerprint,Bundled=mode!=Mode.Font};
+                if (mode == Mode.Font)
+                    Copy(Resources.At(Game,Resources.Font),Resources.At(stage,Resources.Font),State.Hash[Resources.Font]);
+                else {
+                    produce(mode,Game,work,stage,cancel,progress);
+                    Copy(Resources.At(stage,Resources.Font),Path.Combine(work,"bundled.font"),Patch.Before);
+                }
+                Patch.Align(Resources.At(stage,Resources.Font));
+                foreach (string k in scope) target[Array.IndexOf(Resources.Keys,k)] = Resources.Output(mode,stage,k);
+                added.After = string.Join(",",target);
+                History.Items.Add(added);
+            }
+            cancel.ThrowIfCancellationRequested();
+            // No game writes until the entire original set and the authorization
+            // selected at the start still match, including non-target resources.
+            Resources.Inspect(Game,progress).RequireSame(State.Fingerprint);
+            if (!undo) State.Allow(mode,Game);
+            string next = Path.Combine(work,"stack.next");
+            History.Prepare(next);
+            string digest = Patch.Hash(next);
+            Patch.RequireClosed();
+            History.Initialize(Game,work);
+            using (var pending = new FileStream(History.Pending,FileMode.CreateNew,FileAccess.Write,FileShare.Read)) {
+                var marker = System.Text.Encoding.ASCII.GetBytes(id);
+                pending.Write(marker,0,marker.Length);
+                pending.Flush(true);
+            }
+            string markerDigest = Resources.Digest(History.Pending);
+            try {
+                if (added != null) {
+                    progress("保存并验证安装前备份…",0);
+                    string folder = NewFolder(History.Root,id);
+                    foreach (string k in scope)
+                        Copy(Resources.At(Game,k),Resources.At(folder,k),State.Hash[k]);
+                    if (added.Bundled) File.Move(Path.Combine(work,"bundled.font"),Path.Combine(folder,"bundled.font"));
+                    History.VerifyBackup(added);
+                }
+                cancel.ThrowIfCancellationRequested();
+                Apply(work,stage,scope,target,next,digest,ref keep);
+            } finally {
+                if (!keep) {
+                    Resources.Match(History.Pending,markerDigest);
+                    File.Delete(History.Pending);
+                }
+            }
+        } finally {
+            if (!keep) {
+                try { RemoveStage(work); }
+                catch { progress("请保留并检查暂存目录 " + work,0); }
+            }
+        }
+    }
+
+    internal static void RemoveStage(string folder) {
+        if (!Resources.Exists(folder)) return;
+        foreach (string entry in Directory.GetFileSystemEntries(folder)) {
+            if (!Resources.Exists(entry)) continue;
+            if (Directory.Exists(entry)) RemoveStage(entry);
+            else File.Delete(entry);
+        }
+        Directory.Delete(folder);
+    }
+
+    void Apply(string work,string stage,string[] scope,string[] target,string next,string digest,ref bool keep) {
+        var done = new Stack<string>();
+        string old = NewFolder(work,"displaced");
+        try {
+            foreach (string k in scope) {
+                string before = State.Hash[k], after = target[Array.IndexOf(Resources.Keys,k)];
+                if (before == after) continue;
+                string current = Resources.At(Game,k), source = Resources.At(stage,k);
+                string prior = Path.Combine(old,Path.GetFileName(k));
+                progress("替换 " + k,done.Count*100/scope.Length);
+                Patch.RequireClosed();
+                Resources.RequireExecutable(Game);
+                Resources.Match(source,after);
+                Resources.Match(prior,"-");
+                Resources.Match(current,before);
+                if (before == "-") File.Move(source,current);
+                else if (after == "-") File.Move(current,prior);
+                else File.Replace(source,current,prior);
+                done.Push(k);
+                Resources.Match(prior,before);
+                Resources.Match(current,after);
+            }
+            if (History.Top != null) History.VerifyBackup(History.Top);
+            Resources.Inspect(Game,progress).RequireSame(string.Join(",",target));
+            Patch.RequireClosed();
+            History.Commit(next,digest);
+        } catch (Exception failure) {
+            var failed = new List<string>();
+            while (done.Count > 0) {
+                string k = done.Pop();
+                try {
+                    string current = Resources.At(Game,k), prior = Path.Combine(old,Path.GetFileName(k));
+                    string before = State.Hash[k], after = target[Array.IndexOf(Resources.Keys,k)];
+                    Resources.Match(prior,before);
+                    Resources.Match(current,after);
+                    if (before == "-") File.Move(current,Resources.At(stage,k));
+                    else if (after == "-") File.Move(prior,current);
+                    else File.Replace(prior,current,null);
+                    Resources.Match(current,before);
+                } catch { failed.Add(k); }
+            }
+            if (failed.Count > 0) {
+                keep = true;
+                throw new IOException("回滚不完整：" + string.Join(",",failed) + "。请保留 " + work + " 和 " + History.Root,failure);
+            }
+            throw;
+        }
+    }
+}

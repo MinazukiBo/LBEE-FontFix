@@ -1,78 +1,64 @@
-# Agent 检查与部署指南
+# Agent 检查、安装与撤销
 
-适用于 Windows 10/11 x64、.NET Framework 4.8 和 Steam 正版 Little Busters! English Edition。目标是 Oya4me 的 v1.7.6 补全、Jack-Myth 的中文汉化和本项目的字库对齐修正。
+此页只适用于[本分支源码构建的预览版](README.md#从源码构建)。Windows 10/11 x64、.NET Framework 4.8，目标为 Steam 正版 Little Busters! English Edition。
 
-## 复制给 Agent 的指令
+**不要向旧版传递预览版指令。** 仓库和 Releases 中的 `LBEE-FontFix.exe` 仍为 [v1.0.1](https://github.com/MinazukiBo/LBEE-FontFix/blob/v1.0.1/README-AGENT.md)，SHA-256 为 `96E368050311F43A0D34A14DFBC47E0B9D7E27726CAFA0243C344E5F3DA26ED5`。预览版输出文件名不同，不能用旧版摘要校验新构建。
 
-> 请按 README-AGENT.md 核对工具和游戏目录，只运行 `--check`。报告目标路径、退出码和需要的操作，然后停止。不要安装补全、修正字库、启动游戏、结束游戏进程、改动存档或清空备份。
+## 可复制给 Agent 的只读指令
 
-**默认只检查。** `--check` 不会下载补全、安装或改动游戏。`--deploy` 会重新检查并按当时的文件状态选择操作，没有强制“只修字库”的参数。只有用户明确授权了对应操作，且目标目录和安装状态未变时，才可在游戏退出后部署。
+> 请核对预览版来源和 Steam 目录，只运行 `--check`。报告实际路径、识别出的版本、排版状态、可撤销记录、退出码及未能验证的项目，然后停止。不要安装、撤销、启动或终止游戏，不要改动存档或删除备份。
 
-- **仅修字库（10）**。已装兼容的 v1.7.6 补全且资源校验通过。无需开新档。
-- **首次安装补全（11）**。先确认是干净的 Steam 原版或已核实的 Jack-Myth 独立汉化。若只获准修字库，到此停止。安装前请用户另行备份存档，安装后按上游要求开新档。命令行部署不会移动或转换旧存档。
+只有用户明确授权具体路线和目标后才执行对应的一条写入命令。授权仅限排版时，即使返回 11 也不得改装汉化。开始前请用户退出游戏。独立汉化和补全会修改脚本，旧存档可能不兼容，请用户提前另行备份并在安装后开新档。工具不读写存档，不代替用户处理旧档。
 
-部署后再用 `--check` 验收，报告目标路径、退出码、备份位置和未完成项。
+## 只读检查
 
-## 部署前检查
-
-v1.0.1 的图形界面和命令行共用以下检查。任何状态下都会校验游戏主程序。命令行首次检查发现主程序或脚本不匹配时返回 21，报告文件名并停止。不要删除原文件、旧备份或绕过检查。
-
-| 核对对象 | 使用的指纹 |
-| --- | --- |
-| Steam 主程序 LITBUS_WIN32.exe | SHA-256 047748C47AB636B5A97954688C9CB3D0EE68DE7960166EB427C4E00F6B3F172D |
-| Steam 原版 SCRIPT.PAK | 18,368,940 字节，Steam 清单 SHA-1 93D8FB32703B6FEDA282EE410AC3E8B99933CAB6 |
-| Jack-Myth 独立汉化 SCRIPT.PAK | SHA-256 4FA34B6FD48ECCBAC5398C0F258853A7111626EE8609EA330F95B915CB53BE43 |
-| v1.7.6 补全 SCRIPT.PAK | SHA-256 96EAC18C730013299994CB88B35A3F6AD36633670A72AC2A4BDA8A99F81D7CFF |
-
-只有前两种脚本可进入首次安装流程，还需通过字库、语音和备份检查。已安装补全的脚本会进入完整资源校验。Steam 原版脚本的指纹来自 depot 635941 的清单 2520951571952686434，仅用于识别游戏数据。安装器始终使用 SHA-256 校验。
-
-## 检查或部署
-
-从 [LBEE-FontFix v1.0.1](https://github.com/MinazukiBo/LBEE-FontFix/releases/download/v1.0.1/LBEE-FontFix.exe) 下载单文件程序，在包含 `LBEE-FontFix.exe` 的可写目录运行。工具不带 `--game` 时会自动查找 Steam 库。以下示例显式指定路径，以便核对同一目录下的游戏主程序和脚本。适用于 Windows PowerShell 5.1 和 PowerShell 7。
+在预览版所在目录运行。将 `$game` 替换为实际游戏根目录，末尾不加反斜杠。PowerShell 5.1 和 7 均可使用。图形程序须等待退出并捕获 UTF-8 标准输出。
 
 ```powershell
-$exe = (Resolve-Path -LiteralPath '.\LBEE-FontFix.exe').Path
-if ((Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash -ne '96E368050311F43A0D34A14DFBC47E0B9D7E27726CAFA0243C344E5F3DA26ED5') { throw 'EXE 校验失败' }
-$game = Join-Path ${env:ProgramFiles(x86)} 'Steam\steamapps\common\Little Busters! English Edition'
-$deploy = $false
-function Invoke-LBEEFontFix([string]$Mode) {
+$exe = (Resolve-Path -LiteralPath '.\LBEE-FontFix-Preview.exe').Path
+$game = 'D:\SteamLibrary\steamapps\common\Little Busters! English Edition'
+function Invoke-LBEEPreview([string]$Action, [string]$Mode) {
     $log = [IO.Path]::GetTempFileName()
-    $p = Start-Process -FilePath $exe -ArgumentList "$Mode --game `"$game`"" -Wait -PassThru -WindowStyle Hidden -RedirectStandardOutput $log -ErrorAction Stop
-    $lines = Get-Content -LiteralPath $log -Encoding UTF8
-    $lines | ForEach-Object { Write-Host $_ }
-    if ($p.ExitCode -eq 0 -and (@($lines)[-1] -ne '0 READY')) { throw "缺少成功标记，请检查 $log" }
+    $argsText = "--$Action --game `"$game`""
+    if ($Mode) { $argsText += " --mode $Mode" }
+    $p = Start-Process -FilePath $exe -ArgumentList $argsText -Wait -PassThru -RedirectStandardOutput $log -ErrorAction Stop
+    Get-Content -LiteralPath $log -Encoding UTF8 | ForEach-Object { Write-Host $_ }
     return $p.ExitCode
 }
-$code = Invoke-LBEEFontFix '--check'
-if ($code -notin 0,10,11) { throw "检查失败，退出码 $code" }
-if ($deploy -and $code -ne 0) {
-    $code = Invoke-LBEEFontFix '--deploy'
-    if ($code -ne 0) { throw "部署失败，退出码 $code" }
-    if ((Invoke-LBEEFontFix '--check') -ne 0) { throw '部署后校验失败' }
-}
+$code = Invoke-LBEEPreview check
 ```
 
-- 将 `$game` 设为实际游戏根目录，路径末尾不加反斜杠。先保留 `$deploy = $false` 运行一次。核对退出码和授权范围后，才可改为 `$true` 再运行。
-- 这是 Windows 图形程序。Agent 也可以直接传参数数组 `["--check", "--game", "<游戏根目录>"]` 启动 EXE，等待退出并捕获 UTF-8 标准输出。不要仅凭启动成功判断部署成功。
-- 无参数启动会弹出图形向导。命令行模式不调用原图形向导。
-- 首次安装补全需要 64 位 7-Zip 位于 `%ProgramFiles%\7-Zip\7z.exe`，并预留游戏盘 12 GiB 及下载目录约 1.03 GB。已安装补全时，检查和字库修正无需 7-Zip 或联网。不要把 Agent 超时设得短于下载与合并用时。
-- 可提前把[原作者 v1.7.6 发布页](https://github.com/suixin0306-crypto/LBEE-Uncensored-Patch/releases/tag/v1.7.6)的 `LBEE_Uncensored_Patch_v1.7.6_setup.exe` 放在工具旁。程序会核对 SHA-256。下载中断后可重试，保留同目录的 `.lbee.part` 文件。代理不支持续传时会从头接收。不要替换成其他版本。
+`--check` 可省略 `--game` 以自动定位唯一的 Steam 目录。安装和撤销必须显式指定 `--game` 和 `--mode`。预览版不会为不带模式的旧 `--deploy` 自动选择任何安装路线。
 
-## 验收和异常
+| 明确授权的操作 | 安装命令 | 对应撤销命令 |
+| --- | --- | --- |
+| Steam 原版安装独立汉化并修正排版 | `Invoke-LBEEPreview deploy jack` | `Invoke-LBEEPreview undo jack` |
+| 原版或受支持的独立汉化安装补全包并修正排版 | `Invoke-LBEEPreview deploy full` | `Invoke-LBEEPreview undo full` |
+| 已有受支持汉化，仅修正排版 | `Invoke-LBEEPreview deploy font` | `Invoke-LBEEPreview undo font` |
 
-| 退出码 | 含义与处理 |
+直接启动时传参数数组，例如 `["--deploy", "--mode", "font", "--game", "<游戏根目录>"]`。`jack` 会启动已核验的 Jack-Myth 程序处理副本，**需要用户在控制台按键并关闭完成提示**，不适用于无人值守。若弹出选择游戏路径的对话框应取消。`full` 不运行补全安装向导，仅在暂存副本上运行已核验的语音合并工具。`font` 和全部撤销不调用上游程序，不联网。
+
+## 识别与验收
+
+| 输出或退出码 | 如何判断 |
 | --- | --- |
-| 0 | 校验通过，最后一行应为 `0 READY`。已安装时重复部署只检查。 |
-| 10 | `NEEDS_FONT` 表示补全资源完整，运行 `--deploy` 备份并安装字库修正，无需下载补全包。 |
-| 11 | `NEEDS_SETUP` 表示需要安装 v1.7.6 补全和汉化，再修正字库。 |
-| 20 | 参数、游戏目录或自动识别失败。核对唯一目录后指定 `--game`。 |
-| 21 | 文件缺失、校验失败、游戏正在运行或存在旧备份冲突。先看错误文件名。 |
-| 22 | 缺少 7-Zip 或游戏盘空间不足。 |
-| 23 | 原版安装器下载或校验失败。检查网络、写入权限和原文件来源。 |
-| 24 | 暂存、语音合并、文件替换或最终校验失败。保留日志和备份，检查回滚结果。 |
+| `STATE Steam / Jack / Full` | 原版、独立汉化或补全包。`ALIGNED` 表示目标字库已就绪，`UNALIGNED` 表示尚未修正 |
+| `UNDO jack / full / font` | 本次检查可选的撤销模式。没有相应记录就不能撤销该操作 |
+| 0 | 检查或安装成功的末行为 `0 READY`，撤销成功为 `0 RESTORED` |
+| 10 | `--check` 识别到已支持的汉化，可选择仅修排版 |
+| 11 | `--check` 识别到 Steam 原版，需用户选择汉化路线 |
+| 20 | 参数或目录有误，或旧命令未指定模式 |
+| 21 | 未通过文件、清单或路线检查，查看错误文件名和具体原因 |
+| 24 | 下载、上游程序、备份、写入、回滚或撤销验证出错。保留备份和日志，检查错误说明 |
 
-`0 READY` 表示游戏主程序和 12 个资源文件通过校验，包括剧情、语音、图片、字库和汉化 DLL。工具未测试游戏启动、游戏内显示、模组或存档兼容性。校验不匹配也可能表示版本差异，请勿自动强制覆盖。
+写入后重新运行 `--check`。独立汉化应为 `Jack ALIGNED`，补全包应为 `Full ALIGNED`，仅排版不改变汉化种类。撤销后对照操作前记录，回到原版时检查返回 11，回到未修正的汉化时返回 10，回到已修正的汉化时返回 0。不要只凭进程启动或单独一个退出码断言成功。报告目标、操作、前后状态、退出码、`HISTORY` 路径及未完成项。
 
-首次部署会用已校验的原包提取资源和语音合并工具，在游戏目录内的独立暂存目录合并语音、修正字库并校验，再依次替换文件。变动前的文件保存在 `files\LBEE_ZH_H_backup` 和 `files\VOICE0.PAK.bak`。只修字库时备份为 `files\FONT.PAK.before-apply-*.bak`。替换出错时程序会尝试回滚，意外断电或强制终止时无法保证回滚。发现 `STAGING_REMAINS`、回滚错误或未知备份时请先报告，勿自行删除。
+## 文件校验和恢复边界
 
-正常的 `--deploy` 不需要 Agent 操作浏览器、输入密码或更改系统执行策略。首次安装使用的工具和资源来自上游原包，详见[来源与说明](README.md#来源与致谢)。
+- `Resources.cs` 检查主程序和 12 个资源位置。Steam 原版要求不存在 `dsound.dll`，主程序、语音和字库使用已知 SHA-256，原版脚本和图片采用 Steam depot 635941 清单 2520951571952686434 的文件 SHA-1 识别。清单指纹只用于识别原版数据。上游下载和本地备份一律用 SHA-256。
+- 独立汉化要求已知 Jack-Myth 剧情、DLL、字库和六个图片包，并保留原版 `VOICE0.PAK`、`EVENTCG.PAK` 和 `SYSCG2.PAK`。补全包要求 v1.7.6 的资源。两条路线接受已知的两种 `OTHCG.PAK`。其他输出、重解析点或资源不匹配均停止。文件校验不等于游戏能启动或存档兼容。
+- 每次写入使用独立暂存目录，按固定文件清单保存操作前的副本，以 SHA-256 复核。`.lbee-history\stack.dat` 使用当前用户的 Windows DPAPI 和游戏路径保护，记录各层操作前后的指纹。请保留整个目录，勿从其他电脑或游戏目录复制记录。仅排版不备份或替换其他游戏资源。
+- 整次安装支持单独撤销随附排版。后续另行执行的 `font` 操作须先撤销，不能越过新记录恢复旧安装。对外部已有汉化，只能撤销工具在其上做过的操作。旧版备份和第三方文件不能充当本版清单。
+- 替换前后复核文件。失败时尝试按相反顺序回滚，不覆盖中途变动的文件。断电、强制退出或外部并发修改可能导致无法完整回滚。若有 `pending`、清单异常或回滚错误，请保留 `.lbee-stage-*`、`.lbee-history` 和原文件，先报告并人工核查，勿自行删除、移动或绕过检查。
+
+[下载来源、空间要求与构建测试](README.md)

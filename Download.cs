@@ -4,30 +4,33 @@ using System.Net;
 using System.Threading;
 
 internal static class Download {
-    internal const long Size = 1029782278;
-    internal static string Setup { get { return Path.Combine(AppDomain.CurrentDomain.BaseDirectory, Patch.Setup); } }
-    internal static string Cache { get { return Setup + ".lbee.part"; } }
+    internal const string Jack = "LBEE_TranslationPatch.zip";
+    internal const string JackHash = "AB3DF88EB98C3E03E72B4A567AB0D67B75B8A9E6517F34767DB89611360761D0";
+    const string JackUrl = "https://github.com/Jack-Myth/LBEE_TranslationPatch/releases/download/2026.10.1/" + Jack;
 
-    internal static void Ensure(CancellationToken token, Action<string,int> progress) {
-        // A complete .part file is still untrusted. Check the pinned release
-        // digest before renaming it, even when no network transfer was needed.
-        if (!File.Exists(Setup)) {
-            progress("正在连接 GitHub…",0);
-            Transfer(new Uri(Patch.Url),Cache,Size,token,progress);
+    // Never append to a user-supplied file. Resume from a private copy of the
+    // prefix and only publish a new cache entry when the name is unoccupied.
+    internal static string Ensure(Mode mode,string work,CancellationToken token,Action<string,int> progress) {
+        bool jack = mode == Mode.Jack;
+        string file = jack ? Jack : Patch.Setup;
+        string local = Path.Combine(AppDomain.CurrentDomain.BaseDirectory,file);
+        string partial = local+".lbee.part";
+        if (Resources.Exists(local)) return local;
+        string fresh = Path.Combine(work,file);
+        if (Resources.Exists(partial)) File.Copy(partial,fresh,false);
+        try {
+            // Negative progress marks the cancellable download phase.
+            Transfer(new Uri(jack ? JackUrl : Patch.Url),fresh,jack ? 33278187L : 1029782278L,token,
+                     (text,percent) => progress(text,-Math.Max(1,percent)));
             token.ThrowIfCancellationRequested();
-            progress("正在校验原安装器…",99);
-            if (Patch.Hash(Cache) != Patch.SetupHash) {
-                var bad = Cache + "." + Guid.NewGuid().ToString("N") + ".invalid";
-                File.Move(Cache,bad);
-                throw new InvalidDataException("下载校验失败，已单独保留无效文件。请重新下载。");
-            }
-            token.ThrowIfCancellationRequested();
-            File.Move(Cache,Setup);
-        } else {
-            progress("正在校验本地安装器…",98);
-            Patch.VerifySetup(Setup);
+        } catch {
+            try {
+                if (Resources.Exists(fresh) && !Resources.Exists(partial)) File.Copy(fresh,partial,false);
+            } catch (IOException) { }
+              catch (UnauthorizedAccessException) { }
+            throw;
         }
-        token.ThrowIfCancellationRequested();
+        return fresh;
     }
 
     internal static void Transfer(Uri uri, string file, long size, CancellationToken token, Action<string,int> progress) {
@@ -54,14 +57,14 @@ internal static class Download {
                         string range = "bytes " + start + "-" + (size-1) + "/" + size;
                         if (!whole && (response.StatusCode != HttpStatusCode.PartialContent ||
                             response.Headers["Content-Range"] != range))
-                            throw new InvalidDataException("服务器返回错误的续传位置。已保留进度。");
+                            throw new InvalidDataException("服务器返回错误的续传位置。");
                         long expected = whole ? size : size - start;
                         if (response.ContentLength != -1 && response.ContentLength != expected)
-                            throw new InvalidDataException("下载长度异常。已保留进度。");
+                            throw new InvalidDataException("下载长度异常。");
                         token.ThrowIfCancellationRequested();
                         // For HTTP 200, consume the prefix again without appending it.
                         // For HTTP 206, Content-Range must match the exact suffix above.
-                        // Only Ensure's final SHA-256 check accepts the combined bytes.
+                        // Only the package's final SHA-256 check accepts the combined bytes.
                         output.Position = start;
                         long offset = whole ? 0 : start;
                         var buffer = new byte[131072];
@@ -76,12 +79,12 @@ internal static class Download {
                                 offset += n;
                                 if (offset-last >= 1048576 || offset == size) {
                                     last = offset;
-                                    string label = offset < start ? "服务器不支持续传，重新接收" : "下载 v1.7.6";
+                                    string label = offset < start ? "服务器不支持续传，重新接收" : "下载上游文件";
                                     progress(label + "  ·  " + offset/1048576 + " / " + size/1048576 + " MiB", (int)(offset*99/size));
                                 }
                             }
                         }
-                        if (offset != size) throw new IOException("连接提前中断，已保留进度。");
+                        if (offset != size) throw new IOException("连接提前中断，请重试。");
                     }
                 } catch (Exception) {
                     token.ThrowIfCancellationRequested();

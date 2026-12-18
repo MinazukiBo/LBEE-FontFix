@@ -1,0 +1,129 @@
+using System;
+using System.IO;
+using System.IO.Compression;
+using System.Diagnostics;
+using System.Threading;
+
+internal static class Packages {
+    const string Translator = "16536007E796C80C0D891FCE6150CF89C5BC82C0F216BE038F96FF0E25B1E74D";
+    const string Luck = "65262DA6F8B1C2AEF4F2CD67964BB0E01CB0EF80616E32575EF2F4785248D959";
+    const string Cz = "2657601E798EF7B4B69005525F599EF76D5871E7D07A883825D7C0A154CAEF64";
+    const string Merger = "EE8882FA3C50C38C6575C83DE3ABC0B0FD85B1377B81F0374C4F71E29F38846E";
+    const string Voices = "BAB6B75B9E65D635B175B1F36A0986584835CADF94F4197125943F0193CBF623";
+
+    static void Extract(ZipArchiveEntry entry,string target) {
+        if (entry == null) throw new InvalidDataException("安装包缺少 " + Path.GetFileName(target));
+        Directory.CreateDirectory(Path.GetDirectoryName(target));
+        Resources.Match(target,"-");
+        using (var input = entry.Open())
+        using (var output = new FileStream(target,FileMode.CreateNew,FileAccess.Write))
+            input.CopyTo(output);
+    }
+
+    // The pinned v1.7.6 EXE contains a normal ZIP after its launcher, with
+    // a 20-byte trailer. Only read the archive; never launch the installer.
+    internal static void Unpack(Mode mode,string package,string work,string stage,string tools) {
+        bool jack = mode == Mode.Jack;
+        using (var locked = File.OpenRead(package)) {
+            Resources.Match(package,jack ? Download.JackHash : Patch.SetupHash);
+            string archive = package;
+            if (!jack) {
+                archive = Path.Combine(work,"payload.zip");
+                using (var output = new FileStream(archive,FileMode.CreateNew,FileAccess.Write)) {
+                    locked.Position = 371200;
+                    locked.CopyTo(output);
+                    output.SetLength(output.Length-20);
+                }
+            }
+            using (var stream = File.OpenRead(archive))
+            using (var zip = new ZipArchive(stream,ZipArchiveMode.Read)) {
+                if (jack) {
+                    const string prefix = "LBEE_TranslationPatch/";
+                    foreach (var entry in zip.Entries) {
+                        string name = entry.FullName;
+                        if (!name.StartsWith(prefix,StringComparison.Ordinal) ||
+                            name.Contains("..") || name.IndexOfAny(new[]{'\\',':'}) >= 0 || name.Contains("//"))
+                            throw new InvalidDataException("汉化包路径异常。");
+                        if (name.EndsWith("/",StringComparison.Ordinal) || name.EndsWith("/hactool.exe",StringComparison.Ordinal)) continue;
+                        Extract(entry,Resources.At(tools,name.Substring(prefix.Length)));
+                    }
+                } else {
+                    foreach (var key in Resources.Keys) {
+                        if (key == Resources.Voice) continue;
+                        string name = key;
+                        if (Resources.JackFile(key) && key != Resources.Script && key != Resources.Dll)
+                            name = "zh_files/"+Path.GetFileName(key);
+                        Extract(zip.GetEntry(name),Resources.At(stage,key));
+                    }
+                    Extract(zip.GetEntry("tools/LBEE_VoiceMerge4.exe"),Path.Combine(tools,"LBEE_VoiceMerge4.exe"));
+                    Extract(zip.GetEntry("voices/voices.bin"),Path.Combine(tools,"voices.bin"));
+                }
+            }
+        }
+    }
+
+    static void Run(string exe,string args,string hash,bool interactive) {
+        using (var locked = File.OpenRead(exe)) {
+            Resources.Match(exe,hash);
+            var start = new ProcessStartInfo(exe,args) {
+                UseShellExecute=false, WorkingDirectory=Path.GetDirectoryName(exe), CreateNoWindow=!interactive
+            };
+            using (var process = Process.Start(start)) {
+                if (process == null) throw new IOException("无法启动 " + Path.GetFileName(exe));
+                process.WaitForExit();
+                if (process.ExitCode != 0)
+                    throw new IOException(Path.GetFileName(exe)+" 退出码 "+process.ExitCode);
+            }
+        }
+    }
+
+    internal static void Build(Mode mode,string game,string work,string stage,
+                               CancellationToken cancel,Action<string,int> progress) {
+        if (mode != Mode.Jack && mode != Mode.Full) throw new InvalidOperationException();
+        bool jack = mode == Mode.Jack;
+        if (new DriveInfo(Path.GetPathRoot(game)).AvailableFreeSpace < (jack ? 6L : 16L)*1024*1024*1024)
+            throw new IOException("游戏盘空间不足，请预留 "+(jack ? 6 : 16)+" GiB。");
+        progress("获取并校验上游文件…",0);
+        string package = Download.Ensure(mode,work,cancel,progress);
+        cancel.ThrowIfCancellationRequested();
+        progress("校验并提取到独立暂存目录…",0);
+        string tools = jack ? Operations.NewFolder(Path.GetTempPath(),"LBEE-"+Guid.NewGuid().ToString("N"))
+                            : Operations.NewFolder(work,"tools");
+        try {
+            if (jack && tools.Contains(" "))
+                throw new IOException("Jack-Myth 要求汉化程序路径无空格，请改用不含空格的 TEMP 目录。");
+            Unpack(mode,package,work,stage,tools);
+            cancel.ThrowIfCancellationRequested();
+            if (jack) {
+                progress("准备 Steam 原版副本…",0);
+                var original = Resources.Inspect(game,progress);
+                if (original.Kind != Kind.Steam) throw new IOException("独立汉化仅接受原版。");
+                foreach (string k in Resources.Scope(mode))
+                    if (k != Resources.Dll) Operations.Copy(Resources.At(game,k),Resources.At(stage,k),original.Hash[k]);
+                // The upstream console reads a key even with --Skip_Description.
+                // Give it a real console and an existing, staged executable path.
+                string main = Path.Combine(stage,Resources.Exe);
+                Operations.Copy(Path.Combine(game,Resources.Exe),main,Resources.BaseExe);
+                string luck = Resources.At(tools,"Files/lucksystem.exe"), cz = Resources.At(tools,"Files/czutil.exe");
+                progress("请在 Jack-Myth 窗口按键并等待完成。若要求选择游戏目录，请取消。",0);
+                using (var a = File.OpenRead(luck))
+                using (var b = File.OpenRead(cz)) {
+                    Resources.Match(luck,Luck);
+                    Resources.Match(cz,Cz);
+                    Run(Path.Combine(tools,"LBEE_TranslationPatch.exe"),"--LBEE_EXE \""+main+"\"",Translator,true);
+                }
+            } else {
+                progress("在暂存副本中合并语音…",0);
+                string voice = Resources.At(stage,Resources.Voice), data = Path.Combine(tools,"voices.bin");
+                Operations.Copy(Resources.At(game,Resources.Voice),voice,Resources.BaseVoice);
+                using (var locked = File.OpenRead(data)) {
+                    Resources.Match(data,Voices);
+                    Run(Path.Combine(tools,"LBEE_VoiceMerge4.exe"),
+                        "--pak \""+voice+"\" --data \""+data+"\" --expect-count 41266",Merger,false);
+                }
+            }
+        } finally {
+            if (jack) Operations.RemoveStage(tools);
+        }
+    }
+}

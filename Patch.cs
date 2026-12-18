@@ -57,18 +57,11 @@ internal static class Patch {
             throw new IOException("请先退出游戏，再重试。");
     }
 
-    internal static void VerifySetup(string path) {
-        if (Hash(path) != SetupHash)
-            throw new IOException("原安装器 SHA-256 不匹配，已停止。请核对原作者发布页。");
-    }
-
-    internal static string Fix(string file, bool restore) {
-        var target = restore ? Before : After;
-        var source = Hash(file);
-        if (source == target) return "";
-        if (source != Before && source != After && !IsCompatibleVariant(source))
-            throw new IOException("字库版本不匹配，已保留现有文件。");
-        RequireClosed();
+    // Only edit a staged copy. Undo always restores the actual saved bytes.
+    internal static void Align(string file) {
+        string source = Patch.Hash(file);
+        if (source != Before && !IsCompatibleVariant(source))
+            throw new IOException("字库版本不匹配。");
         byte[] bytes = File.ReadAllBytes(file);
         int last = -1, changes = 0;
         using (var reader = new StreamReader(Assembly.GetExecutingAssembly().GetManifestResourceStream("offsets.csv"))) {
@@ -79,24 +72,13 @@ internal static class Patch {
                 if (pos <= last || pos >= bytes.Length || shift < -1 || shift > 2)
                     throw new InvalidDataException("偏移表有误。");
                 // Absolute Y values, including zero for baseline alignment.
-                bytes[pos] = restore ? (byte)0 : unchecked((byte)shift);
+                bytes[pos] = unchecked((byte)shift);
                 last = pos;
                 changes++;
             }
         }
         if (changes != 2934) throw new InvalidDataException("偏移表不完整。");
-        var id = Guid.NewGuid().ToString("N");
-        var temp = file + "." + id + ".tmp";
-        var backup = file + ".before-" + (restore ? "restore-" : "apply-") + id + ".bak";
-        try {
-            using (var output = new FileStream(temp, FileMode.CreateNew, FileAccess.Write))
-                output.Write(bytes, 0, bytes.Length);
-            if (Hash(temp) != target || Hash(file) != source) throw new IOException("校验失败，已停止替换。");
-            RequireClosed();
-            File.Replace(temp, file, backup);
-            if (Hash(file) != target || Hash(backup) != source)
-                throw new IOException("写入后校验异常。请检查备份 " + backup);
-            return backup;
-        } finally { if (File.Exists(temp)) File.Delete(temp); }
+        File.WriteAllBytes(file, bytes);
+        Resources.Match(file,After);
     }
 }

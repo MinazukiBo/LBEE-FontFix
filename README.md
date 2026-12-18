@@ -1,47 +1,43 @@
-# Little Busters! English Edition 中文字库对齐修正
+# Little Busters! English Edition 简体中文汉化与排版修正
 
-**[下载 LBEE-FontFix.exe（v1.0.1）](https://github.com/MinazukiBo/LBEE-FontFix/releases/download/v1.0.1/LBEE-FontFix.exe)** · [发布说明](https://github.com/MinazukiBo/LBEE-FontFix/releases/tag/v1.0.1)
+这个工具可直接为 Windows Steam 版安装 Jack-Myth 简体中文汉化，修正中文对白里汉字上下不齐的问题，也可选补全包汉化或只修正已有汉化的排版。
 
-本工具用于修正 Windows Steam 版中文对白中汉字上下错位的问题。双击打开后先检查游戏文件。
+**以下是 1.1.0 预览版源码的功能，需[自行构建](#从源码构建)。** 仓库中的 `LBEE-FontFix.exe` 和 [Releases 里的 v1.0.1](https://github.com/MinazukiBo/LBEE-FontFix/releases/tag/v1.0.1) 仍是旧版，只支持补全路线和字库撤销。[旧版操作说明](https://github.com/MinazukiBo/LBEE-FontFix/blob/v1.0.1/README.md)
 
-- **已装 Oya4me 的 v1.7.6 补全**时，只有主程序、补全资源和字库均与支持的版本匹配并通过校验，才能直接修正字库。仅修字库无需开新档。
-- **只有 Jack-Myth 独立汉化，或仍是 Steam 原版**时，通过安装前检查后会进入补全安装流程，不能单独修字库。首次安装补全前请备份存档，安装后请开新档。
-- **撤销修正**只将字库恢复到汉化原版，保留汉化、补全和存档。
+| 选择 | 适用的起点 | 实际更改 | 需要补全吗 | 撤销后 |
+| --- | --- | --- | --- | --- |
+| **独立汉化 + 排版** | 通过校验的 Steam 原版 | 安装 Jack-Myth 2026.10.1 的中文剧情、界面图片、字库和汉化 DLL，修正排版。保留原版语音 | 不需要 | 恢复 Steam 原版，移走本次新增的 DLL |
+| **补全包汉化 + 排版** | Steam 原版或受支持的 Jack-Myth 独立汉化 | 安装 Oya4me v1.7.6 所含的汉化与补全，更新剧情、图片、语音和字库，修正排版 | 会安装 | 恢复安装前的原版或独立汉化，包括当时的排版状态 |
+| **仅修正排版** | 已装受支持的独立汉化或补全包汉化，排版尚未修正 | 离线只改 `files\FONT.PAK`，保留剧情、图片、语音和 DLL | 不需要 | 还原修正前的字库，保留已有汉化和补全 |
 
-这是独立的非官方工具。仓库不包含游戏、完整字库、翻译文本、存档或原作者的安装包。
+**存档请自行备份。** 三条路线和撤销都不移动、转换、覆盖或删除存档。独立汉化会修改脚本，Jack-Myth 提醒旧档可能损坏。首次安装独立汉化或补全后请开新档。仅改排版无需开新档。撤销文件改动不能转换存档，也不保证旧档兼容。
 
-**[Agent 检查与部署说明](README-AGENT.md)** · 默认只运行 `--check`，明确授权后才运行 `--deploy`。
+## 怎么选、怎么用
 
-## 图形界面安装
+1. 退出游戏，打开自己构建的 `LBEE-FontFix-Preview.exe`。核对自动识别的目录，或点“浏览”选择含 `LITBUS_WIN32.exe` 和 `files` 的游戏根目录。打开和重新检查都只读。
+2. 在下拉框中选择路线，核对当前状态和按钮。未经汉化的原版不能直接修排版。遇到未知版本、混装资源或旧安装备份冲突时，请先核对文件，保留现有备份。
+3. 确认操作后等待校验和写入结束。**独立汉化**会弹出 Jack-Myth 原程序，请阅读说明、按键并关闭完成提示。程序收到的是暂存副本路径，若意外要求手选游戏目录请取消，不要选真实目录。进游戏后选择英文显示中文。**补全包**只提取必要文件，并在副本上运行语音合并工具，不启动会处理旧存档的补全向导。
+4. 完成后重新检查。校验通过表示已知文件符合预期。游戏启动、显示效果和存档兼容性仍需在 Windows 实机确认。命令行操作见 [Agent 检查、安装与撤销](README-AGENT.md)。
 
-1. 退出游戏并备份存档。**首次安装补全后请开新档。** [补全作者的说明](https://github.com/suixin0306-crypto/LBEE-Uncensored-Patch/releases/tag/v1.7.6)提到安装向导会提示备份并移走旧存档。仅应用字库修正无需重开。
-2. 从 [Releases](https://github.com/MinazukiBo/LBEE-FontFix/releases/tag/v1.0.1) 下载 **LBEE-FontFix.exe** 到可写目录，双击打开。只需要这一个文件。程序未进行代码签名，可核对下方 SHA-256 或从源码构建。
-3. 核对识别出的 Steam 游戏目录。需要手动选择时，点“浏览”并选择包含 `LITBUS_WIN32.exe` 的目录。
-4. 根据检查结果操作。下表沿用已发布的 **v1.0.1 EXE** 的界面文字，本分支源码调整了部分提示和按钮名称。
+## 如何撤销
 
-   | 界面提示 | 下一步 |
-   | --- | --- |
-   | “已就绪” | 字库已修正，无需重复安装。 |
-   | “安装字库修正” | 点击后自动备份并修正字库，跳过补全下载。 |
-   | “一键安装”或“继续下载” | 确认要安装补全后再点击。工具按需从 Oya4me 的 GitHub 下载约 1.03 GB 的安装器，验证 SHA-256 后打开原向导。选择同一游戏目录并处理存档提示。完成后关闭向导，先别启动游戏，等待工具校验资源并修正字库。 |
+在下拉框中选中要撤销的路线，点左下角对应的撤销按钮，核对路径和恢复范围后确认。
 
-5. “已就绪”只表示指定文件校验通过。工具未测试游戏能否启动、其他模组或旧存档是否兼容。若发现其他补全版本或安装残留，请保留备份，查阅补全作者的安装说明。
+- 安装时附带的排版可以单独撤销。选第 3 项“仅撤销排版”即可恢复该汉化自带的中文字库。也可直接撤销整次安装。
+- 每次新操作独立记录，按从新到旧的顺序撤销。例如先装独立汉化，再装补全，须先撤销补全才可撤销独立汉化。单独撤销排版后又重新修正的，也要先撤销最新这次排版。
+- **只能撤销本预览版在当前目录记录的操作。** 已由其他工具安装的汉化可以只修排版，撤销这次排版不会卸载原有汉化。旧版的 `FONT.PAK.before-*.bak`、`LBEE_ZH_H_backup` 或 `VOICE0.PAK.bak` 不能作为本版的整套撤销凭据。
+- 游戏目录内的 `.lbee-history` 保存每次操作的备份和受当前 Windows 用户保护的清单。请保留原目录、账号和备份。撤销会校验当前文件与备份，只移走本工具新增且仍匹配的文件，已用过的备份仍会保留。若后续修改、清单损坏或备份缺失导致校验失败，不强行恢复。
+- 写入出错时会尝试回滚。若提示中断或回滚不完整，请保留 `.lbee-history` 和 `.lbee-stage-*`，记录报错并人工核对。不要自行删除 `pending` 或强制重试。
 
-下载期间可以点“取消下载”或关闭窗口。工具保留同目录的 `.lbee.part` 进度，下次打开后点“继续下载”。网络中断后也可以重试。如果代理或服务器忽略续传请求，会从头接收。安装和写入阶段请等待完成。
+## 下载与空间
 
-网络较慢时可从[原发布页](https://github.com/suixin0306-crypto/LBEE-Uncensored-Patch/releases/tag/v1.7.6)下载 `LBEE_Uncensored_Patch_v1.7.6_setup.exe`，放在 `LBEE-FontFix.exe` 旁边。工具仍会检查安装器的 SHA-256。
+| 路线 | 预览版按需获取的上游文件 | 游戏盘可用空间 |
+| --- | --- | --- |
+| 独立汉化 | [Jack-Myth Steam ZIP](https://github.com/Jack-Myth/LBEE_TranslationPatch/releases/tag/2026.10.1) `LBEE_TranslationPatch.zip`，约 33 MB | 至少 6 GiB，另需可写且路径不含空格的 `TEMP` 目录 |
+| 补全包 | [Oya4me v1.7.6](https://github.com/suixin0306-crypto/LBEE-Uncensored-Patch/releases/tag/v1.7.6) `LBEE_Uncensored_Patch_v1.7.6_setup.exe`，约 1.03 GB | 至少 16 GiB |
+| 仅排版及所有撤销 | 不下载 | 预留字库或待恢复文件的副本空间 |
 
-## 检查或撤销修正
-
-打开程序会自动检查。选择“仅撤销字库修正”并确认后，工具会将字库恢复到汉化原版，保留汉化和补全。
-
-单独修正或撤销字库时，工具会在游戏的 `files` 目录保留 `FONT.PAK.before-*.bak`。遇到未知字库会停止。已安装补全时，工具在后台读取约 6 GB 数据，校验游戏主程序和 12 个资源文件的 SHA-256，包括剧情脚本、语音、图片、汉化 DLL 和字库。其中 `OTHCG.PAK` 可来自独立汉化或补全包内置汉化，但剧情脚本仍须匹配 v1.7.6 补全。
-
-### 校验范围和其他模组
-
-- v1.0.1 在所有安装状态下都校验游戏主程序。
-- 首次安装仅接受已识别的 Steam 原版剧情脚本或 Jack-Myth 独立汉化脚本。遇到未知的 `SCRIPT.PAK` 或不匹配的 `LITBUS_WIN32.exe` 时，工具会停止并显示文件名。请保留现有文件和备份，先核实游戏版本及模组来源。
-- 首次安装会替换剧情、语音和图片等文件。程序无法识别所有图片及其他模组，请在安装前单独备份。原向导里务必选择刚刚检查过的目录。
+可以把对应原包放在预览版程序旁边，文件名保持不变。下载中断时工具会尝试在程序旁保存 `.lbee.part` 进度，重试时从已有进度的副本续传，不覆盖现有缓存。若文件或缓存损坏，请先移到别处再重试。原包 SHA-256 不符时停止。程序未签名，仓库不分发上游汉化包、游戏资源或存档。
 
 ## 修改范围
 
@@ -58,21 +54,24 @@
 | 校验对象 | SHA-256 |
 | --- | --- |
 | LBEE-FontFix.exe v1.0.1 | `96E368050311F43A0D34A14DFBC47E0B9D7E27726CAFA0243C344E5F3DA26ED5` |
+| Jack-Myth 2026.10.1 Steam ZIP | `AB3DF88EB98C3E03E72B4A567AB0D67B75B8A9E6517F34767DB89611360761D0` |
 | 原作者 v1.7.6 安装器 | `570064BA249594A96495995AD65F0F6D08BEA40348B4B06F920EC1082E5AC4C6` |
 | 修正前 FONT.PAK | `3FFF3BB234B3954FB6A4F78CB12CAA8955326AA5B83E296E3292C447ADDFCD04` |
 | 修正后 FONT.PAK | `2E0C007A52DF65461A51A8D9E0307943D451C5C5FEA5B981DAD4926B7954655D` |
 
 ## 从源码构建
 
-在装有 .NET Framework 4.8 的 64 位 Windows 上，在项目目录打开 PowerShell，运行下面的命令。编译器会把偏移表嵌入单文件程序。不同构建的时间戳等元数据可能导致 EXE 哈希不同。
+在安装 .NET Framework 4.8 的 Windows 64 位系统上，在本分支根目录打开 PowerShell。以下命令输出单独的预览版，不覆盖仓库中的已发布 EXE。
 
 ```powershell
-& "$env:SystemRoot\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /codepage:65001 /optimize+ /target:winexe /resource:offsets.csv,offsets.csv /out:LBEE-FontFix.exe Patch.cs FontFix.cs Agent.cs Resources.cs Download.cs
+& "$env:SystemRoot\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /codepage:65001 /optimize+ /target:winexe /reference:System.Security.dll /reference:System.IO.Compression.dll /reference:System.Drawing.dll /reference:System.Windows.Forms.dll /resource:offsets.csv,offsets.csv /out:LBEE-FontFix-Preview.exe Patch.cs FontFix.cs Agent.cs Resources.cs Download.cs Packages.cs History.cs Operations.cs
 ```
 
-### 安装保护回归测试
+### 隔离测试
 
-开发者可在 Windows 上用 Python 3.9 或更高版本运行 `python tools/test_guards.py "D:\SteamLibrary\steamapps\common\Little Busters! English Edition"`，将路径换成本机 Steam 游戏目录。脚本只从该目录读取主程序和剧情脚本，在临时目录中模拟损坏的主程序和同尺寸的未知脚本，检查 `--check` 和 `--deploy` 是否均返回 21 并保留文件原样。
+使用 Python 3.9+ 运行 `python tools/test_routes.py`。脚本在临时目录编译使用合成指纹、偏移表和模拟上游输出的测试程序，验证真实的命令行分派、文件保护、分层撤销及失败回滚。Windows 使用上述框架编译器，Linux 可用 Mono 和 mcs。无需游戏，不下载或运行上游程序。
+
+`python tools/verify_offsets.py` 只读核查偏移表和旧版 v1.0.1 EXE。`tools/test_guards.py` 仍针对已发布 EXE，不能代替预览版测试。
 
 ## 来源与致谢
 

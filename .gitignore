@@ -11,6 +11,7 @@
 savedata/
 remote/
 .lbee-stage-*/
+.lbee-history/
 LBEE_ZH_H_backup/
 __pycache__/
 bin/

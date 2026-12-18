@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Security.Cryptography;
+using System.Linq;
 using System.Collections.Generic;
 
 internal static class Resources {
@@ -11,85 +12,153 @@ internal static class Resources {
     // Steam depot 635941, manifest 2520951571952686434. Only used to identify stock game data.
     const string SteamScriptSha1 = "93D8FB32703B6FEDA282EE410AC3E8B99933CAB6";
     internal const string PreviousOth = "95078B8FDA3EC55F149E335AEDCCE12477AAD11C71ACB996D27C5D188C2D6924";
-    internal const string Voice = @"files\VOICE0.PAK";
-    internal const string Font = @"files\FONT.PAK";
-    internal const string Script = @"files\SCRIPT.PAK";
-    internal const string Backup = @"files\LBEE_ZH_H_backup";
+    internal const string Voice = "files/VOICE0.PAK";
+    internal const string Font = "files/FONT.PAK";
+    internal const string Script = "files/SCRIPT.PAK";
+    internal const string Backup = "files/LBEE_ZH_H_backup";
     internal static readonly Dictionary<string,string> Expected = new Dictionary<string,string> {
         {Script, Patch.Script},
         {"dsound.dll", "14227E93991A69D832CF268FCA9D2E2811E594F16168EFFF2C330F0595A8F95C"},
-        {@"files\BATTLE.PAK","C088F9948358EFFE3D8684C6E590F5E22AB1F70258611845CDDA6697DC0A2543"},
-        {@"files\GM.PAK","840F743EEE507DFD7D842D52A292D11572E315187CA5FF9679301DFF8CAB16E7"},
-        {@"files\OTHCG.PAK","02BF91FF952075F97C1C5D939B42FA8F79AE7B979C199EC3AD653E3003657143"},
-        {@"files\PARTS.PAK","12D6699C42BCD0D5F8F42EB6A80186BB06BBBFDA5F6EC407A400E321E99A7C66"},
-        {@"files\PT.PAK","A02552DDA12FB72B1260DAAD9E8DB29CE10A4EB0B2BCDEB2769D5CA2BA4A897A"},
-        {@"files\SYSCG.PAK","1327C527250E5E2048A0AAE44BA7CED65ADDA8FA1B2DA50B141FD7BD592A7A8E"},
-        {@"files\SYSCG2.PAK","FD8F281283DE8950A6FAFE7F22CCC911EAABD99A6A8B1C467683218DB0556FF0"},
-        {@"files\EVENTCG.PAK","EC590BA978405E8AC958E92C462554BBB4C080E256F6563BFE65C65175092104"},
+        {"files/BATTLE.PAK","C088F9948358EFFE3D8684C6E590F5E22AB1F70258611845CDDA6697DC0A2543"},
+        {"files/GM.PAK","840F743EEE507DFD7D842D52A292D11572E315187CA5FF9679301DFF8CAB16E7"},
+        {"files/OTHCG.PAK","02BF91FF952075F97C1C5D939B42FA8F79AE7B979C199EC3AD653E3003657143"},
+        {"files/PARTS.PAK","12D6699C42BCD0D5F8F42EB6A80186BB06BBBFDA5F6EC407A400E321E99A7C66"},
+        {"files/PT.PAK","A02552DDA12FB72B1260DAAD9E8DB29CE10A4EB0B2BCDEB2769D5CA2BA4A897A"},
+        {"files/SYSCG.PAK","1327C527250E5E2048A0AAE44BA7CED65ADDA8FA1B2DA50B141FD7BD592A7A8E"},
+        {"files/SYSCG2.PAK","FD8F281283DE8950A6FAFE7F22CCC911EAABD99A6A8B1C467683218DB0556FF0"},
+        {"files/EVENTCG.PAK","EC590BA978405E8AC958E92C462554BBB4C080E256F6563BFE65C65175092104"},
         {Voice,"DAF69F66249E9AF391F103D03D34A2E2B00F08393F3DBCAA8A5F34DDD63B4907"}
     };
 
-    internal enum State { NeedsSetup, NeedsFont, CustomFont, Ready }
-
+    internal const string Exe = "LITBUS_WIN32.exe", Dll = "dsound.dll", Oth = "files/OTHCG.PAK";
+    // Steam depot 635941, manifest 2520951571952686434. SHA-1 identifies stock
+    // inputs only. The transaction always records SHA-256, including these files.
+    static readonly Dictionary<string,string> Steam = new Dictionary<string,string> {
+        {Script, SteamScriptSha1}, {Font, VanillaFont}, {Voice, BaseVoice}, {Dll, "-"},
+        {"files/BATTLE.PAK","05A0DD3E016C9CC48459E6FCA48EEC03BB6002E7"},
+        {"files/GM.PAK","127DA7159DA01919338739256E5967012FED612B"},
+        {Oth,"74D3D93E8C738D26DBD07F27A9142F6A0451387D"},
+        {"files/PARTS.PAK","BE50B6122135DEF0A0D5DA3792474E404B22CBB7"},
+        {"files/PT.PAK","8B640299463C8A73C0C37912C09B2D7CBE2D9216"},
+        {"files/SYSCG.PAK","7FE6C0CFA0722E8CB8E13EB25777287238C53346"},
+        {"files/SYSCG2.PAK","59E4B15DD8BEEAD614A8E327367B25D9F8ABF78F"},
+        {"files/EVENTCG.PAK","CEEE971503E6FD0E0496D376A3977443659C902B"}
+    };
+    internal static readonly string[] Keys = Steam.Keys.OrderBy(k => k, StringComparer.Ordinal).ToArray();
+    internal static bool JackFile(string k) {
+        return k != Voice && k != "files/EVENTCG.PAK" && k != "files/SYSCG2.PAK";
+    }
+    internal static string[] Scope(Mode mode) {
+        if (mode == Mode.Font) return new [] { Font };
+        if (mode == Mode.Jack) return Keys.Where(JackFile).ToArray();
+        if (mode == Mode.Full) return Keys;
+        throw new InvalidDataException("未知操作。");
+    }
+    internal static string At(string root, string key) {
+        return Path.Combine(root,key.Replace('/',Path.DirectorySeparatorChar));
+    }
+    // File.Exists alone treats inaccessible paths as absent. Reject links,
+    // including linked ancestors, before reading or replacing any managed file.
+    internal static bool Exists(string path) {
+        string absolute = Path.GetFullPath(path);
+        DirectoryInfo parent = Directory.GetParent(absolute);
+        if (parent != null && !Exists(parent.FullName)) return false;
+        try {
+            var attrs = File.GetAttributes(absolute);
+            if ((attrs & FileAttributes.ReparsePoint) != 0)
+                throw new IOException("拒绝通过链接操作 " + path);
+            return true;
+        } catch (FileNotFoundException) { return false; }
+          catch (DirectoryNotFoundException) { return false; }
+    }
+    internal static string Digest(string path) {
+        return Exists(path) ? Patch.Hash(path) : "-";
+    }
+    internal static void Match(string path, string hash) {
+        if (Digest(path) != hash) throw new IOException("文件缺失、版本不符或已变化：" + path);
+    }
     internal static void RequireExecutable(string game) {
-        if (Patch.Hash(Path.Combine(game,"LITBUS_WIN32.exe")) != BaseExe)
-            throw new IOException("LITBUS_WIN32.exe 与已验证的 Steam 版不匹配，请检查主程序版本。");
+        Match(At(game,Exe),BaseExe);
     }
-
-    internal static string CheckedScript(string game) {
-        string path = Path.Combine(game,Script);
-        // Keep the same file locked for both digests and return its SHA-256 for staging.
-        using (var input = File.OpenRead(path)) {
-            string hash = Patch.Hash(path);
-            if (hash == Patch.Script || hash == ChineseScript) return hash;
-            if (input.Length == 18368940) {
-                using (var sha = SHA1.Create())
-                    if (BitConverter.ToString(sha.ComputeHash(input)).Replace("-","") == SteamScriptSha1)
-                        return hash;
+    static void Stock(string path, string key, string actual) {
+        string expected = Steam[key];
+        if (expected.Length == 40 && actual != "-") {
+            using (var input = File.OpenRead(path))
+            using (var sha = SHA1.Create())
+                actual = BitConverter.ToString(sha.ComputeHash(input)).Replace("-","");
+        }
+        if (actual != expected) throw new IOException("与 Steam 原版不符，已停止：" + key);
+    }
+    internal static Snapshot Inspect(string game, Action<string,int> progress) {
+        if (!Patch.Valid(game)) throw new IOException("请选择 Steam 游戏根目录。");
+        RequireExecutable(game);
+        var s = new Snapshot();
+        string script;
+        string scriptPath = At(game,Script);
+        if (!Exists(scriptPath)) throw new IOException("缺少 SCRIPT.PAK。");
+        using (var locked = File.OpenRead(scriptPath)) {
+            script = Patch.Hash(scriptPath);
+            if (script == Patch.Script) s.Kind = Kind.Full;
+            else if (script == ChineseScript) s.Kind = Kind.Jack;
+            else { Stock(scriptPath,Script,script); s.Kind = Kind.Steam; }
+        }
+        int i = 0;
+        foreach (var k in Keys) {
+            progress("校验 " + k, ++i * 100 / Keys.Length);
+            string path = At(game,k);
+            if (k == Script) { s.Hash[k] = script; continue; }
+            if (s.Kind == Kind.Steam || (s.Kind == Kind.Jack && !JackFile(k))) {
+                using (var locked = Exists(path) ? File.OpenRead(path) : null)
+                    Stock(path,k,s.Hash[k] = Digest(path));
+                continue;
             }
+            string h = s.Hash[k] = Digest(path);
+            if (k == Font) {
+                if (h != Patch.Before && h != Patch.After && !Patch.IsCompatibleVariant(h))
+                    throw new IOException("不支持当前 FONT.PAK。");
+            } else if (h != Expected[k] && !(k == Oth && h == PreviousOth))
+                throw new IOException("汉化资源不匹配：" + k);
         }
-        throw new IOException("无法识别 SCRIPT.PAK，请核对游戏版本和已有模组。已停止安装。");
+        return s;
     }
-
-    internal static void RequirePatchedGame(string game) {
-        RequireExecutable(game);
-        if (CheckedScript(game) != Patch.Script)
-            throw new IOException("SCRIPT.PAK 已变化，请重新检查。");
+    // Only pinned hashes enter a new manifest. Never treat an observed
+    // digest of an unverified staging file as the intended installation.
+    internal static string Output(Mode mode,string root,string k) {
+        string hash = Digest(At(root,k));
+        if (k == Font) {
+            if (hash == Patch.After) return hash;
+        } else if (mode == Mode.Jack && k == Script) {
+            if (hash == ChineseScript) return hash;
+        } else if (hash == Expected[k] || (mode == Mode.Jack && k == Oth && hash == PreviousOth)) {
+            return hash;
+        }
+        throw new IOException("暂存资源不匹配，未安装：" + k);
     }
+}
 
-    internal static State Check(string game, Action<string,int> progress) {
-        if (!Patch.Valid(game)) throw new IOException("请选择含 LITBUS_WIN32.exe 的 Steam 游戏目录。");
-        RequireExecutable(game);
-        foreach (string key in Expected.Keys) {
-            if (key != "dsound.dll" && !File.Exists(Path.Combine(game,key)))
-                throw new IOException("缺少 " + key + "，请检查游戏文件。");
+internal enum Kind { Steam, Jack, Full }
+internal enum Mode { Jack, Full, Font }
+internal sealed class Snapshot {
+    internal Kind Kind;
+    internal readonly Dictionary<string,string> Hash = new Dictionary<string,string>();
+    internal bool Fixed { get { return Hash[Resources.Font] == Patch.After; } }
+    internal string Fingerprint {
+        get { return string.Join(",",Resources.Keys.Select(k => Hash[k])); }
+    }
+    internal void RequireSame(string other) {
+        if (Fingerprint != other) throw new IOException("游戏文件与记录不符，未授权覆盖。请检查其他修改。");
+    }
+    internal void Allow(Mode mode, string game) {
+        if (mode == Mode.Font) {
+            if (Kind == Kind.Steam) throw new IOException("Steam 原版没有中文字库，请先选择汉化路线。");
+            if (Fixed) throw new IOException("字库已修正，无需重复操作。");
+            return;
         }
-        if (!File.Exists(Path.Combine(game,Font))) throw new IOException("缺少 FONT.PAK。");
-        string font = Patch.Hash(Path.Combine(game,Font));
-        var script = CheckedScript(game);
-        if (script != Patch.Script) {
-            if (Directory.Exists(Path.Combine(game,Backup)) || File.Exists(Path.Combine(game,Voice+".bak")))
-                throw new IOException("SCRIPT.PAK 与 v1.7.6 不符，发现既有备份。请先检查原安装状态。");
-            if (font != Patch.Before && font != VanillaFont && font != Patch.After && !Patch.IsCompatibleVariant(font))
-                throw new IOException("不支持当前 FONT.PAK。请核对游戏版本。");
-            progress("核对原版语音", 5);
-            if (Patch.Hash(Path.Combine(game,Voice)) != BaseVoice)
-                throw new IOException("VOICE0.PAK 与原版不符，可能有其他补丁或安装未完成。");
-            return State.NeedsSetup;
-        }
-        if (font != Patch.After && font != Patch.Before && !Patch.IsCompatibleVariant(font))
-            throw new IOException("FONT.PAK 不匹配，请检查汉化版本。");
-        int index = 0;
-        foreach (var item in Expected) {
-            string path = Path.Combine(game,item.Key);
-            progress("正在校验 " + Path.GetFileName(path), 5 + index++ * 80 / Expected.Count);
-            if (!File.Exists(path)) throw new IOException("缺少 " + item.Key + "。");
-            if (item.Key == Script) continue;
-            string actual = Patch.Hash(path);
-            if (actual == item.Value || (item.Key == @"files\OTHCG.PAK" && actual == PreviousOth)) continue;
-            throw new IOException(item.Key + " 与已验证的 v1.7.6 不匹配，请检查文件或其他补丁。");
-        }
-        if (Patch.IsCompatibleVariant(font)) return State.CustomFont;
-        return font == Patch.After ? State.Ready : State.NeedsFont;
+        if (Kind == Kind.Full || (mode == Mode.Jack && Kind != Kind.Steam))
+            throw new IOException("此路线不适用，请先检查现有汉化或撤销本工具的上次安装。");
+        if (Resources.Exists(Resources.At(game,Resources.Backup)) ||
+            Resources.Exists(Resources.At(game,Resources.Voice+".bak")) ||
+            Resources.Exists(Resources.At(game,"files/template")))
+            throw new IOException("发现旧安装备份或模板，无法安全安装。请保留并核对。");
     }
 }

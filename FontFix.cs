@@ -1,5 +1,4 @@
 using System;
-using System.Diagnostics;
 using System.Drawing;
 using System.IO;
 using System.Threading;
@@ -7,183 +6,143 @@ using System.Threading.Tasks;
 using System.Windows.Forms;
 
 [assembly: System.Reflection.AssemblyTitle("LBEE-FontFix")]
-[assembly: System.Reflection.AssemblyProduct("Little Busters! English Edition 中文字库对齐修正")]
-[assembly: System.Reflection.AssemblyVersion("1.0.1.0")]
-[assembly: System.Reflection.AssemblyFileVersion("1.0.1.0")]
+[assembly: System.Reflection.AssemblyProduct("Little Busters! English Edition 中文汉化与排版修正")]
+[assembly: System.Reflection.AssemblyVersion("1.1.0.0")]
+[assembly: System.Reflection.AssemblyFileVersion("1.1.0.0")]
+[assembly: System.Reflection.AssemblyInformationalVersion("1.1.0-preview")]
 
 internal sealed class FontFix : Form {
-    readonly TextBox path = new TextBox();
-    readonly Label state = new Label();
-    readonly Button choose = new Button(), apply = new Button(), undo = new Button();
+    readonly TextBox path = new TextBox { ReadOnly=true };
+    readonly ComboBox routes = new ComboBox { DropDownStyle=ComboBoxStyle.DropDownList };
+    readonly Label info = new Label(), state = new Label();
     readonly ProgressBar bar = new ProgressBar();
-    bool busy, ready, closeAfterCancel;
+    readonly Button choose = new Button { Text="浏览…" }, inspect = new Button { Text="重新检查" };
+    readonly Button apply = new Button(), undo = new Button(), cancel = new Button { Text="取消下载" };
+    Operations current;
+    bool busy;
     CancellationTokenSource download;
+
     [STAThread] static int Main(string[] args) {
-        if (args.Length > 0) return Agent.Execute(args);
+        if (args.Length>0) return Agent.Execute(args);
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);
         Application.Run(new FontFix());
         return 0;
     }
     internal FontFix() {
-        Text = "Little Busters!  •  中文字库修正 v1.0.1";
-        Font = new Font("Microsoft YaHei UI", 10);
+        Text = "LBEE-FontFix  •  1.1.0 预览版";
+        Font = new Font("Microsoft YaHei UI",10);
         AutoScaleMode = AutoScaleMode.Dpi;
         AutoScaleDimensions = new SizeF(96,96);
-        ClientSize = new Size(600,328);
+        ClientSize = new Size(660,450);
         FormBorderStyle = FormBorderStyle.FixedSingle;
         MaximizeBox = false;
         StartPosition = FormStartPosition.CenterScreen;
         BackColor = Color.White;
-        var heading = new Label { Text = "Steam 版汉化补全与字库对齐", Font = new Font(Font.FontFamily, 15, FontStyle.Bold) };
-        heading.SetBounds(22,18,550,38);
-        var credits = new Label { Text = "补全  Oya4me  v1.7.6     /     汉化  Jack-Myth     /     非官方字库修正", ForeColor = Color.DimGray };
-        credits.SetBounds(24,60,555,28);
-        path.SetBounds(26,102,458,30);
-        path.ReadOnly = true;
-        choose.SetBounds(494,100,80,30);
-        choose.Text = "浏览…";
-        state.SetBounds(24,147,550,72);
-        bar.SetBounds(26,222,548,7);
-        undo.Text = "仅撤销字库修正";
-        undo.SetBounds(26,261,170,40);
+        var heading = new Label {Text="Steam 版简体中文汉化与排版修正",Font=new Font(Font.FontFamily,15,FontStyle.Bold)};
+        heading.SetBounds(22,18,620,40);
+        path.SetBounds(24,70,408,32);
+        choose.SetBounds(440,68,80,32);
+        inspect.SetBounds(528,68,108,32);
+        routes.SetBounds(24,118,612,32);
+        routes.Items.AddRange(new object[]{"1   Jack-Myth 独立汉化 + 排版修正（不装补全）",
+            "2   Oya4me v1.7.6 补全包汉化 + 排版修正","3   仅修正已有汉化的排版（离线）"});
+        info.SetBounds(24,164,612,88);
+        state.SetBounds(24,258,612,86);
+        bar.SetBounds(24,350,612,8);
+        undo.SetBounds(24,382,214,42);
+        cancel.SetBounds(248,382,126,42);
+        apply.SetBounds(384,382,252,42);
         apply.BackColor = Color.FromArgb(12,91,119);
         apply.ForeColor = Color.White;
         apply.FlatStyle = FlatStyle.Flat;
-        apply.SetBounds(404,261,170,40);
-        Controls.AddRange(new Control[]{heading,credits,path,choose,state,bar,undo,apply});
+        Controls.AddRange(new Control[]{heading,path,choose,inspect,routes,info,state,bar,undo,apply,cancel});
+        routes.SelectedIndexChanged += delegate { UpdateActions(); };
+        routes.SelectedIndex=0;
         Shown += async delegate {
-            try { path.Text = Patch.Detect(); await Inspect(); }
-            catch(Exception ex) { state.Text = ex.Message; }
+            try { path.Text=Patch.Detect(); await Check(); }
+            catch (Exception e) { state.Text=e.Message; }
         };
+        inspect.Click += async delegate { await Check(); };
         choose.Click += async delegate {
-            using (var dlg = new FolderBrowserDialog {Description = "选择包含 LITBUS_WIN32.exe 的目录", ShowNewFolderButton = false}) {
-                if (dlg.ShowDialog(this) == DialogResult.OK) { path.Text = dlg.SelectedPath; await Inspect(); }
+            using (var dlg = new FolderBrowserDialog {Description="选择包含 LITBUS_WIN32.exe 的目录",ShowNewFolderButton=false}) {
+                if (dlg.ShowDialog(this)==DialogResult.OK) { path.Text=dlg.SelectedPath; await Check(); }
             }
         };
-        apply.Click += async delegate {
-            if (download != null) { CancelDownload(); return; }
-            if (ready) { Close(); return; }
-            if (apply.Text == "重新检查") { await Inspect(); return; }
-            await Run(false);
-        };
-        undo.Click += async delegate {
-            if (MessageBox.Show(this, "仅将字库恢复到汉化原版？\r\n汉化和补全会保留，存档不变。", Text, MessageBoxButtons.YesNo) == DialogResult.Yes)
-                await Run(true);
-        };
-        FormClosing += (s,e) => {
-            if (download != null) { closeAfterCancel = true; CancelDownload(); e.Cancel = true; }
-            else if (busy) e.Cancel = true;
-        };
+        apply.Click += async delegate { await Change(false); };
+        undo.Click += async delegate { await Change(true); };
+        cancel.Click += delegate { if (download!=null) download.Cancel(); cancel.Enabled=false; };
+        FormClosing += (s,e) => { if (busy) e.Cancel=true; };
     }
-
-    void CancelDownload() {
-        apply.Enabled = false;
-        state.Text = "正在暂停下载并保留进度…";
-        download.Cancel();
+    Mode Selection { get { return (Mode)routes.SelectedIndex; } }
+    string Description(Mode mode) {
+        if (mode==Mode.Font) return "只改 FONT.PAK，不下载、不改剧情、图片或语音。仅排版无需开新档。";
+        string route = mode==Mode.Jack ?
+            "仅限 Steam 原版。Jack-Myth 2026.10.1（约 33 MB）会在暂存副本上运行，需在弹出的窗口按键。进游戏后选择英文。" :
+            "适用于 Steam 原版或受支持的独立汉化。补全包（约 1.03 GB）会替换剧情、图片和语音。";
+        return route+"\r\n请先另行备份存档，安装后开新档。工具不会迁移存档。";
     }
-
-    void Progress(string text, int percent) {
-        if (IsDisposed || Disposing) return;
-        if (InvokeRequired) { BeginInvoke(new Action<string,int>(Progress),text,percent); return; }
-        if (download != null && download.IsCancellationRequested) return;
-        state.Text = text;
-        bar.Value = percent;
+    void UpdateActions() {
+        Mode mode=Selection;
+        apply.Text=mode==Mode.Jack ? "安装独立汉化并修正排版" : mode==Mode.Full ? "安装补全包并修正排版" : "仅修正排版";
+        undo.Text=mode==Mode.Font ? "仅撤销排版" : mode==Mode.Jack ? "撤销独立汉化安装" : "撤销补全包安装";
+        info.Text=Description(mode);
+        choose.Enabled=inspect.Enabled=routes.Enabled=!busy;
+        apply.Enabled=undo.Enabled=cancel.Enabled=false;
+        if (busy || current==null) return;
+        var s=current.State;
+        string name=s.Kind==Kind.Steam ? "Steam 原版" : (s.Kind==Kind.Full ? "补全包汉化" : "独立汉化")+
+            (s.Fixed ? "，排版已修正" : "，可修正排版");
+        string reason="";
+        try { current.Allow(mode,false); apply.Enabled=true; }
+        catch (Exception e) { reason=e.Message; }
+        undo.Enabled=current.History.CanUndo(mode);
+        var top=current.History.Top;
+        string history=top==null ? "无本工具的撤销记录。" : top.Mode==Mode.Font ? "请先撤销最近的排版修正。" :
+            "可撤销最近的"+(top.Mode==Mode.Full ? "补全包" : "独立汉化")+"安装。"+(top.Bundled ? "选第 3 项可单独撤销排版。" : "");
+        state.Text="文件检查结果："+name+"。"+reason+"\r\n"+history+"\r\n文件校验不代表已验证启动或存档兼容性。";
     }
-
-    void LockControls() {
-        busy = true;
-        choose.Enabled = undo.Enabled = apply.Enabled = false;
-        ready = false;
-        apply.Text = "请稍候";
-        Progress("正在检查游戏文件…",0);
+    void Report(string text,int percent) {
+        if (InvokeRequired) { Invoke(new Action<string,int>(Report),text,percent); return; }
+        state.Text=text;
+        bar.Value=Math.Abs(percent);
+        cancel.Enabled=percent<0 && download!=null && !download.IsCancellationRequested;
     }
-
-    void Present(Resources.State result) {
-        ready = result == Resources.State.Ready;
-        undo.Enabled = ready || result == Resources.State.CustomFont;
-        if (ready) {
-            apply.Text = "关闭";
-            Progress("主程序、v1.7.6 补全和修正后的字库校验通过，无需重装。\r\n未测试游戏启动、模组或存档兼容性。首次安装补全后请开新档。",100);
-        } else if (result == Resources.State.NeedsFont || result == Resources.State.CustomFont) {
-            apply.Text = "仅修正字库";
-            Progress("v1.7.6 补全校验通过。修正前会自动备份当前字库。\r\n仅修正字库无需开新档。",0);
-        } else {
-            bool resume = !File.Exists(Download.Setup) && File.Exists(Download.Cache) && new FileInfo(Download.Cache).Length > 0;
-            apply.Text = resume ? "继续下载补全" : "安装补全并修正字库";
-            string msg = File.Exists(Download.Setup) ? "将校验本地 v1.7.6 安装器。" :
-                resume ? "检测到下载进度，可继续下载 v1.7.6。" : "将从原作者的 GitHub 获取约 1.03 GB 的安装器。";
-            Progress(msg + "\r\n首次安装补全前请备份存档，安装后请开新档。\r\n在原向导中选择同一目录，完成后先别启动游戏。",0);
-        }
-        apply.Enabled = true;
-    }
-
-    void Failed(Exception ex) {
-        ready = undo.Enabled = false;
-        apply.Text = "重新检查";
-        apply.Enabled = true;
-        Progress(ex.Message,0);
-    }
-
-    async Task Inspect() {
-        LockControls();
-        string game = path.Text;
-        try { Present(await Task.Run(() => Resources.Check(game,Progress))); }
-        catch (Exception ex) { Failed(ex); }
-        finally { busy = false; choose.Enabled = true; }
-    }
-
-    async Task Run(bool restore) {
-        if (busy) return;
-        LockControls();
-        string game = path.Text;
+    async Task Check() {
+        busy=true; current=null; UpdateActions();
+        string game=path.Text;
         try {
-            Patch.RequireClosed();
-            var result = await Task.Run(() => Resources.Check(game,Progress));
-            if (result == Resources.State.NeedsSetup) {
-                if (restore) throw new IOException("游戏文件已改变，请重新检查。");
-                using (var source = new CancellationTokenSource()) {
-                    download = source;
-                    apply.Text = "取消下载";
-                    apply.Enabled = true;
-                    try {
-                        await Task.Run(() => Download.Ensure(source.Token,Progress));
-                        source.Token.ThrowIfCancellationRequested();
-                    } catch (OperationCanceledException) {
-                        Present(result);
-                        state.Text = "已取消下载。保留的进度将在下次安装时自动使用。";
-                        return;
-                    } catch (Exception ex) {
-                        Present(result);
-                        state.Text = ex.Message + "\r\n未运行安装器。可重试，或将正确的安装包放在本工具旁。";
-                        return;
-                    } finally { download = null; }
-                }
-                apply.Enabled = false;
-                if (await Task.Run(() => Resources.Check(game,Progress)) != Resources.State.NeedsSetup)
-                    throw new IOException("游戏文件已改变，请重新检查。");
-                apply.Text = "等待原向导";
-                Patch.RequireClosed();
-                Progress("请在补全向导中选择同一游戏目录，按提示处理存档。\r\n完成后关闭向导，等待字库修正结束再启动游戏。",0);
-                using (var p = Process.Start(new ProcessStartInfo(Download.Setup) {UseShellExecute = true,WorkingDirectory = Path.GetDirectoryName(Download.Setup)})) {
-                    if (p == null) throw new IOException("无法打开原安装器。");
-                    await Task.Run(() => p.WaitForExit());
-                    if (p.ExitCode != 0) throw new IOException("原向导未成功结束，未执行字库修正。");
-                }
-                result = await Task.Run(() => Resources.Check(game,Progress));
-                if (result == Resources.State.NeedsSetup)
-                    throw new IOException("未检测到 v1.7.6。请检查原向导与游戏目录。");
+            if (!Patch.Valid(game)) throw new IOException("请选择包含 LITBUS_WIN32.exe 的 Steam 游戏目录。");
+            current=await Task.Run(()=>new Operations(game,Report));
+            if (current.State.Kind!=Kind.Steam) routes.SelectedIndex=2;
+        } catch (Exception ex) { state.Text=ex.Message; }
+        finally { busy=false; UpdateActions(); }
+    }
+    async Task Change(bool restore) {
+        if (busy || current==null) return;
+        Mode mode=Selection;
+        string action=restore ? undo.Text : apply.Text;
+        string msg=!restore ? Description(mode) : mode==Mode.Font ?
+            "恢复上次修正前的字库，保留汉化和补全。" :
+            "从本次备份恢复安装前的文件，移走本次新增且未更改的文件。存档不变。";
+        if (MessageBox.Show(this,path.Text+"\r\n"+msg+"\r\n确认"+action+"？",Text,
+            MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)!=DialogResult.Yes) return;
+        busy=true; UpdateActions();
+        var selected=current;
+        string result;
+        try {
+            using (download=new CancellationTokenSource()) {
+                await Task.Run(delegate {
+                    var op=new Operations(selected.Game,Report);
+                    if (op.Identity!=selected.Identity) throw new IOException("状态已改变，请重新检查。");
+                    op.Execute(mode,restore,download.Token,Packages.Build);
+                });
             }
-            await Task.Run(() => Resources.RequirePatchedGame(game));
-            Progress("正在校验字库并备份…",95);
-            var backup = await Task.Run(() => Patch.Fix(Path.Combine(game,Resources.Font),restore));
-            Present(restore ? Resources.State.NeedsFont : Resources.State.Ready);
-            if (backup != "") MessageBox.Show(this,(restore ? "已恢复汉化原版字库，汉化和补全已保留。" : "字库修正已写入并通过校验。") + "\r\n字库备份保存在\r\n" + backup,Text);
-        } catch(Exception ex) { Failed(ex); }
-        finally {
-            busy = false;
-            choose.Enabled = true;
-            if (closeAfterCancel) Close();
-        }
+            result=action+"完成。\r\n备份与记录："+selected.History.Root;
+        } catch (OperationCanceledException) { result="已取消。"; }
+          catch (Exception ex) { result=ex.Message; }
+        finally { download=null; }
+        MessageBox.Show(this,result,Text);
+        await Check();
     }
 }
