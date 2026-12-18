@@ -34,7 +34,7 @@ internal sealed class ResumeCache {
             while (count>0) {
                 token.ThrowIfCancellationRequested();
                 int n=input.Read(bytes,0,(int)Math.Min(bytes.Length,count));
-                if (n==0) throw new EndOfStreamException("下载进度不完整。");
+                if (n==0) throw new EndOfStreamException("保存的下载数据不完整。请核对续传记录。");
                 output.Write(bytes,0,n);
                 sha.TransformBlock(bytes,0,n,bytes,0);
                 count-=n;
@@ -67,12 +67,12 @@ internal sealed class ResumeCache {
                 using (var input=File.OpenRead(path)) loaded=ReadRecord(input,stage,token);
             } catch (Exception e) {
                 if (!(e is CryptographicException || e is InvalidDataException || e is EndOfStreamException)) throw;
-                throw new IOException("续传记录损坏，或与当前账号、目录或安装包不匹配。请将此文件移到别处后重试："+path,e);
+                throw new IOException("续传记录损坏，或账号、工具位置、补丁版本已变化。请先用原 Windows 账号从原目录重试。仍然失败时，将这个文件移到其他位置再下载："+path,e);
             }
         } else if (Resources.Exists(legacy)) {
             source=legacy;
             using (var input=File.OpenRead(legacy)) {
-                if (input.Length>size) throw new IOException("旧版下载缓存过大，请将此文件移到别处后重试："+legacy);
+                if (input.Length>size) throw new IOException("旧版下载缓存过大。请将这个文件移到其他位置再下载："+legacy);
                 Copy(input,stage,input.Length,token);
             }
         }
@@ -82,8 +82,8 @@ internal sealed class ResumeCache {
     // A complete body must match the upstream pin, even if a legacy prefix was used.
     internal void Verify(FileStream stage,CancellationToken token) {
         if (stage.Length!=size || Hex(Copy(stage,Stream.Null,size,token))!=expected)
-            throw new InvalidDataException("下载文件未通过 SHA-256 校验，已停止安装。"+
-                (source==null ? "请检查下载来源。" : "请将以下缓存移到别处后重试："+source));
+            throw new InvalidDataException("安装包未通过 SHA-256 校验，已停止安装。"+
+                (source==null ? "请从原作者发布页重新下载对应版本的安装包。" : "请将这个缓存文件移到其他位置再下载："+source));
     }
 
     bool SameRecord() {
@@ -102,7 +102,7 @@ internal sealed class ResumeCache {
                 created=true;
                 byte[] digest=Copy(stage,output,stage.Length,CancellationToken.None);
                 if (stage.Length==size && Hex(digest)!=expected)
-                    throw new InvalidDataException("下载文件未通过 SHA-256 校验。");
+                    throw new InvalidDataException("安装包未通过 SHA-256 校验。请重新下载。");
                 byte[] receipt=ProtectedData.Protect(digest,entropy,DataProtectionScope.CurrentUser);
                 using (var writer=new BinaryWriter(output,Encoding.UTF8,true)) {
                     writer.Write(receipt);
@@ -110,9 +110,9 @@ internal sealed class ResumeCache {
                 }
                 output.Flush(true);
                 if (ReadRecord(output,Stream.Null,CancellationToken.None)!=Hex(digest))
-                    throw new IOException("写入的续传记录不完整。");
+                    throw new IOException("续传记录未写完。请检查工具所在盘的可用空间。");
             }
-            if (!SameRecord()) throw new IOException("续传记录已被其他操作更改。");
+            if (!SameRecord()) throw new IOException("续传记录已变化，未覆盖现有文件。");
             if (loaded==null) File.Move(temp,path);
             else File.Replace(temp,path,null);
             created=false;
@@ -133,7 +133,7 @@ internal sealed class ResumeCache {
         try {
             if (stage.Length>start && stage.Length<=size) {
                 Publish(stage);
-                return "已保存 "+Position(stage.Length)+"。下次执行同一操作会继续下载。";
+                return "已保存 "+Position(stage.Length)+"。请从原目录打开工具，选择同一项安装以尝试续传。若服务器不支持续传，将重新下载。";
             }
         } catch (Exception e) {
             if (!CacheError(e)) throw;
@@ -142,11 +142,11 @@ internal sealed class ResumeCache {
         try {
             if (!SameRecord() || (loaded==null && start>0 &&
                 (!Resources.Exists(legacy) || new FileInfo(legacy).Length!=start)))
-                return warning+"缓存已变化，下一次下载前请检查。";
-            return warning+(start>0 ? "仍可从 "+Position(start)+" 处继续。" : "没有可用进度，下次将从头下载。");
+                return warning+"下载缓存已变化。请确认没有其他程序正在修改它。";
+            return warning+(start>0 ? "仍可从 "+Position(start)+" 处尝试续传。" : "没有可用的下载进度，下次将重新下载。");
         } catch (Exception e) {
             if (!CacheError(e)) throw;
-            return warning+"无法确认原有进度，请检查续传记录。";
+            return warning+"无法读取原来的下载进度。请保留工具旁的续传记录。";
         }
     }
     internal bool Finish() {

@@ -28,7 +28,7 @@ def run(work):
                    cwd=gui, check=True, timeout=240)
     subprocess.run(["dotnet", "build", project, "--no-restore", "-c", "Release", "-r", "win-x64",
                     "-p:Platform=x64", "-v:q"], cwd=gui, check=True, timeout=240)
-    exe, = (gui / "bin").rglob("LBEE-FontFix-v1.1.0.exe")
+    exe, = (gui / "bin").rglob("LBEE-FontFix-v1.1.1.exe")
     subprocess.run([exe, "--ui", "--game", str(work)], cwd=exe.parent, check=True, timeout=45)
     text = (exe.parent / "layout.txt").read_text("utf-8-sig")
     print(text, end="")

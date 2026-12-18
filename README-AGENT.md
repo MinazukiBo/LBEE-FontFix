@@ -1,14 +1,14 @@
 # Agent 检查、安装与撤销
 
-本文适用于 [v1.1.0 正式版](https://github.com/MinazukiBo/LBEE-FontFix/releases/tag/v1.1.0)及[对应源码构建](README.md#从源码构建)。请先核对 README 中的版本与摘要。目标为 Windows x64 上的 Steam 正版 Little Busters! English Edition。单文件程序自带运行环境，首次运行会解压到临时目录。安装包和续传记录放在用户启动的 EXE 旁。
+本文适用于 [v1.1.1 正式版](https://github.com/MinazukiBo/LBEE-FontFix/releases/tag/v1.1.1) 及[对应源码构建](docs/BUILD.md)。请先核对 README 中的版本与摘要。目标为 Windows x64 上的 Steam 正版 Little Busters! English Edition。单文件程序自带运行环境，首次运行会解压到临时目录。安装包和续传记录放在用户启动的 EXE 旁。
 
 `jack` 固定安装 Jack-Myth 2026.10.1，`full` 固定安装 Oya4me v1.7.6。Jack-Myth 2026.12.19 已在生成字库时修正字体浮动，超出本工具支持范围。发现未识别的脚本或字库时停止，不要强行套用旧表。仅凭校验失败无法判断具体版本。
 
-**请勿向旧版传递 v1.1.0 的指令。** 历史文件 `LBEE-FontFix.exe` 对应 [v1.0.1](https://github.com/MinazukiBo/LBEE-FontFix/blob/v1.0.1/README-AGENT.md)，SHA-256 为 `96E368050311F43A0D34A14DFBC47E0B9D7E27726CAFA0243C344E5F3DA26ED5`。v1.1.0 的文件名不同，不能用旧版摘要校验新构建。
+**请勿向旧版传递 v1.1.1 的指令。** 历史文件 `LBEE-FontFix.exe` 对应 [v1.0.1](https://github.com/MinazukiBo/LBEE-FontFix/blob/v1.0.1/README-AGENT.md)，SHA-256 为 `96E368050311F43A0D34A14DFBC47E0B9D7E27726CAFA0243C344E5F3DA26ED5`。v1.1.1 的文件名不同，不能用旧版摘要校验新构建。
 
 ## 可复制给 Agent 的只读指令
 
-> 请核对v1.1.0 的来源和 Steam 目录，只运行 `--check`。报告实际路径、识别出的版本、排版状态、可撤销记录、退出码及未能验证的项目，然后停止。不要安装、撤销、启动或终止游戏，不要改动存档或删除备份。
+> 请核对 v1.1.1 的来源和 Steam 目录，只运行 `--check`。报告实际路径、识别出的版本、排版状态、可撤销记录、退出码及未能验证的项目，然后停止。不要安装、撤销、启动或终止游戏，不要改动存档或删除备份。
 
 只有用户明确授权具体路线和目标后才执行对应的一条写入命令。授权仅限排版时，即使返回 11 也不得改装汉化。开始前请用户退出游戏。独立汉化和补全会修改脚本，旧存档可能不兼容，请用户提前另行备份并在安装后开新档。工具不读写存档，不代替用户处理旧档。
 
@@ -17,7 +17,7 @@
 在程序所在目录运行。将 `$game` 替换为实际游戏根目录，末尾不加反斜杠。PowerShell 5.1 和 7 均可使用。图形程序须等待退出并捕获 UTF-8 标准输出。
 
 ```powershell
-$exe = (Resolve-Path -LiteralPath '.\LBEE-FontFix-v1.1.0.exe').Path
+$exe = (Resolve-Path -LiteralPath '.\LBEE-FontFix-v1.1.1.exe').Path
 $game = 'D:\LBEE 测试副本'
 function Invoke-LBEEFontFix([string]$Action, [string]$Mode) {
     $log = [IO.Path]::GetTempFileName()
@@ -78,4 +78,4 @@ $code = Invoke-LBEEFontFix check
 - 整次安装支持单独撤销随附排版。后续另行执行的 `font` 操作须先撤销，不能越过新记录恢复旧安装。对外部已有汉化，只能撤销工具在其上做过的操作。旧版备份和第三方文件不能充当本版清单。
 - 替换前后复核文件。失败时尝试按相反顺序回滚，不覆盖中途变动的文件。断电、强制退出或外部并发修改可能导致无法完整回滚。若无法确认 `pending` 的提交状态，或出现清单异常、回滚错误，请保留 `.lbee-stage-*`、`.lbee-history` 和原文件，先报告并人工核查，勿自行删除、移动或绕过检查。
 
-[下载来源、空间要求与构建测试](README.md)
+[安装与空间要求](README.md) · [源码构建与文件摘要](docs/BUILD.md)

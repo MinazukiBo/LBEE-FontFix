@@ -22,14 +22,14 @@ internal static class Download {
         if (mode!=Mode.Jack && mode!=Mode.Full) throw new ArgumentOutOfRangeException("mode");
         string size=mode==Mode.Jack ? "33 MB" : "1.03 GB";
         string source=local ? "使用本地安装包" : "在线安装";
-        string work=mode==Mode.Jack ? "复制部分游戏本体文件并保留备份" :
-            "复制部分游戏本体文件、合并语音并保留备份";
+        string work=mode==Mode.Jack ? "复制部分游戏本体文件，并备份要替换的文件" :
+            "复制部分游戏本体文件、合并语音并备份原文件";
         return "补丁约 "+size+"（"+source+"）。\n安装时会"+work+"。\n请在游戏所在盘另留至少 "+
             (RequiredBytes(mode,local)/1073741824L)+" GiB 可用空间。";
     }
     internal static void RequireSpace(Mode mode, bool local, long available) {
         long needed=RequiredBytes(mode,local);
-        if (available < needed) throw new IOException("游戏所在盘空间不足。"+SpaceInfo(mode,local).Replace("\n"," "));
+        if (available < needed) throw new IOException("游戏所在盘的可用空间不足。"+SpaceInfo(mode,local).Replace("\n"," "));
     }
 
     internal sealed class Cancelled : OperationCanceledException {
@@ -72,21 +72,21 @@ internal static class Download {
         var cache=new ResumeCache(local,size,hash);
         Resources.Match(fresh,"-");
         using (var stage=new FileStream(fresh,FileMode.CreateNew,FileAccess.ReadWrite,FileShare.Read)) {
-            progress("正在检查下载进度…",CheckingCache);
+            progress("正在检查已有的下载进度…",CheckingCache);
             try {
                 token.ThrowIfCancellationRequested();
                 cache.Restore(stage,token);
             } catch (OperationCanceledException e) {
-                throw new Cancelled("已有进度未改动。",e,token);
+                throw new Cancelled("原有的下载记录未更改。",e,token);
             }
             try {
                 // Negative progress keeps cancellation available, including the connection phase.
-                string status=stage.Length==0 ? "正在连接下载源…" : stage.Length==size ?
-                    "已找到完整缓存，正在核对…" : "正在续传，已保存 "+ResumeCache.Position(stage.Length);
+                string status=stage.Length==0 ? "正在连接下载服务器…" : stage.Length==size ?
+                    "补丁已下载，正在校验…" : "正在续传，已保存 "+ResumeCache.Position(stage.Length);
                 progress(status,-Math.Max(1,(int)(stage.Length*99/size)));
                 Transfer(uri,stage,size,token,(text,percent) => progress(text,-Math.Max(1,percent)));
                 token.ThrowIfCancellationRequested();
-                progress("正在核对下载文件的 SHA-256…",0);
+                progress("正在检查安装包是否完整…",0);
                 cache.Verify(stage,token);
                 token.ThrowIfCancellationRequested();
             } catch (Exception e) {
@@ -99,7 +99,7 @@ internal static class Download {
                 throw new IOException("下载中断。"+result+" "+e.Message,e);
             }
         }
-        if (!cache.Finish()) progress("安装包校验通过。续传记录已变化或正被占用，已保留。",0);
+        if (!cache.Finish()) progress("安装包校验通过。续传记录已更改或被占用，已保留。",0);
         return fresh;
     }
 
@@ -108,7 +108,7 @@ internal static class Download {
         token.ThrowIfCancellationRequested();
         long start=output.Length;
         if (start==size) return;
-        if (start>size) throw new InvalidDataException("下载缓存长度异常。");
+        if (start>size) throw new InvalidDataException("已保存的下载数据长度异常。请检查续传记录。");
         using (var handler=new HttpClientHandler { AutomaticDecompression=DecompressionMethods.None, UseProxy=!uri.IsLoopback })
         using (var client=new HttpClient(handler) { Timeout=Timeout.InfiniteTimeSpan })
         using (var request=new HttpRequestMessage(HttpMethod.Get,uri))
@@ -121,18 +121,18 @@ internal static class Download {
                 using (var response=client.SendAsync(request,HttpCompletionOption.ResponseHeadersRead,
                                                       deadline.Token).GetAwaiter().GetResult()) {
                     if (uri.Scheme=="https" && response.RequestMessage.RequestUri.Scheme!="https")
-                        throw new InvalidDataException("下载重定向异常。");
+                        throw new InvalidDataException("下载地址不安全，已停止下载。请从原作者发布页获取对应版本的安装包。");
                     if (!response.IsSuccessStatusCode)
-                        throw new IOException("下载服务器返回 HTTP "+(int)response.StatusCode+"。");
+                        throw new IOException("请稍后重试。服务器返回 HTTP "+(int)response.StatusCode+"。");
                     bool whole=response.StatusCode==HttpStatusCode.OK;
                     var headers=response.Content.Headers;
                     var range=headers.ContentRange;
                     if (!whole && (response.StatusCode!=HttpStatusCode.PartialContent ||
                         range==null || !String.Equals(range.Unit,"bytes",StringComparison.OrdinalIgnoreCase) ||
                         range.From!=start || range.To!=size-1 || range.Length!=size))
-                        throw new InvalidDataException("服务器返回错误的续传位置。");
+                        throw new InvalidDataException("服务器返回的续传位置不正确，已停止下载。请稍后重试。");
                     if (headers.ContentLength.HasValue && headers.ContentLength.Value!=(whole ? size : size-start))
-                        throw new InvalidDataException("下载长度异常。");
+                        throw new InvalidDataException("下载文件长度异常，已停止下载。请核对补丁版本。");
                     token.ThrowIfCancellationRequested();
 
                     // A 200 in response to a range request replaces only the private
@@ -149,7 +149,7 @@ internal static class Download {
                             int n=stream.ReadAsync(buffer,0,buffer.Length,deadline.Token).GetAwaiter().GetResult();
                             deadline.Token.ThrowIfCancellationRequested();
                             if (n==0) break;
-                            if (offset+n>size) throw new InvalidDataException("下载长度异常，已停止接收。");
+                            if (offset+n>size) throw new InvalidDataException("下载文件长度异常，已停止下载。请核对补丁版本。");
                             output.Write(buffer,0,n);
                             offset+=n;
                             if (offset-last>=1048576 || offset==size) {
@@ -162,12 +162,12 @@ internal static class Download {
                             }
                         }
                     }
-                    if (offset!=size) throw new IOException("连接提前中断，请重试。");
+                    if (offset!=size) throw new IOException("与下载服务器的连接已断开。");
                 }
             } catch (Exception e) {
                 token.ThrowIfCancellationRequested();
                 if (deadline.IsCancellationRequested)
-                    throw new IOException("连接超过 30 秒未响应。",e);
+                    throw new IOException("服务器超过 30 秒没有响应，请稍后重试。",e);
                 throw;
             }
         }

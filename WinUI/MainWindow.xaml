@@ -14,7 +14,7 @@
                            AutomationProperties.AccessibilityView="Raw"/>
                     <StackPanel Grid.Column="1" VerticalAlignment="Center">
                         <TextBlock Text="{Binding}" Style="{StaticResource SubtitleTextBlockStyle}" TextWrapping="Wrap"/>
-                        <TextBlock Text="v1.1.0   ·   WinUI 3" Style="{StaticResource CaptionTextBlockStyle}"
+                        <TextBlock Text="v1.1.1   ·   WinUI 3" Style="{StaticResource CaptionTextBlockStyle}"
                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
                     </StackPanel>
                 </Grid>
@@ -45,7 +45,7 @@
                 <Setter Property="MinHeight" Value="46"/>
             </Style>
         </Grid.Resources>
-        <TitleBar x:Name="TopBar" Title="LBEE FontFix" Subtitle="v1.1.0">
+        <TitleBar x:Name="TopBar" Title="LBEE FontFix" Subtitle="v1.1.1">
             <TitleBar.IconSource>
                 <BitmapIconSource UriSource="ms-appx:///Assets/FontFixSmall.png" ShowAsMonochrome="False"/>
             </TitleBar.IconSource>
@@ -73,7 +73,7 @@
                 </Grid>
                 <TextBlock x:Name="LocationLabel" Text="游戏目录" Style="{StaticResource Section}"/>
                 <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
-                    <TextBox x:Name="Location" PlaceholderText="选择包含 LITBUS_WIN32.exe 的文件夹"
+                    <TextBox x:Name="Location" PlaceholderText="选择游戏目录（含 LITBUS_WIN32.exe）"
                              AutomationProperties.LabeledBy="{Binding ElementName=LocationLabel}"
                              AutomationProperties.AutomationId="Location"
                              TextChanged="Location_TextChanged" KeyDown="Location_KeyDown"
@@ -106,37 +106,37 @@
                     <StackPanel x:Name="Routes" AutomationProperties.LabeledBy="{Binding ElementName=RouteLabel}">
                         <RadioButton x:Name="Jack" Style="{StaticResource Choice}" GroupName="Route"
                                      AutomationProperties.AutomationId="Jack" AutomationProperties.Name="独立汉化"
-                                     AutomationProperties.HelpText="安装 Jack-Myth 2026.10.1 旧版汉化并修正排版，保留原版语音。补丁约 33 MB。"
+                                     AutomationProperties.HelpText="安装旧版汉化 Jack-Myth 2026.10.1，保留原版语音并修正排版。补丁约 33 MB。"
                                      Checked="Route_Checked">
                             <Grid ColumnDefinitions="*,Auto" RowDefinitions="32,Auto">
                                 <TextBlock Text="独立汉化" Style="{StaticResource RowTitle}"/>
                                 <TextBlock Grid.Column="1" Text="补丁约 33 MB" Style="{StaticResource SizeLabel}"/>
                                 <TextBlock Grid.Row="1" Grid.ColumnSpan="2" Margin="0,-2,0,0"
-                                           Text="安装 Jack-Myth 2026.10.1 旧版汉化并修正排版，保留原版语音。" Style="{StaticResource Description}"/>
+                                           Text="安装旧版汉化 Jack-Myth 2026.10.1，保留原版语音并修正排版。" Style="{StaticResource Description}"/>
                             </Grid>
                         </RadioButton>
                         <Border Height="1" Background="{ThemeResource DividerStrokeColorDefaultBrush}"/>
                         <RadioButton x:Name="Full" Style="{StaticResource Choice}" GroupName="Route"
                                      AutomationProperties.AutomationId="Full" AutomationProperties.Name="补全包汉化"
-                                     AutomationProperties.HelpText="安装 Oya4me v1.7.6 补全包，更新剧情、图片和语音并修正排版。补丁约 1.03 GB。"
+                                     AutomationProperties.HelpText="安装 Oya4me v1.7.6，补全剧情、图片和语音，并修正排版。补丁约 1.03 GB。"
                                      Checked="Route_Checked">
                             <Grid ColumnDefinitions="*,Auto" RowDefinitions="32,Auto">
                                 <TextBlock Text="补全包汉化" Style="{StaticResource RowTitle}"/>
                                 <TextBlock Grid.Column="1" Text="补丁约 1.03 GB" Style="{StaticResource SizeLabel}"/>
                                 <TextBlock Grid.Row="1" Grid.ColumnSpan="2" Margin="0,-2,0,0"
-                                           Text="安装 Oya4me v1.7.6 补全包，更新剧情、图片和语音并修正排版。" Style="{StaticResource Description}"/>
+                                           Text="安装 Oya4me v1.7.6，补全剧情、图片和语音，并修正排版。" Style="{StaticResource Description}"/>
                             </Grid>
                         </RadioButton>
                         <Border Height="1" Background="{ThemeResource DividerStrokeColorDefaultBrush}"/>
                         <RadioButton x:Name="FontOnly" Style="{StaticResource Choice}" GroupName="Route"
                                      AutomationProperties.AutomationId="Font" AutomationProperties.Name="仅修正排版"
-                                     AutomationProperties.HelpText="只调整已有汉化的汉字位置，保留原存档。无需下载。"
+                                     AutomationProperties.HelpText="修正对白中高低不齐的汉字，保留现有汉化和存档。无需下载。"
                                      Checked="Route_Checked">
                             <Grid ColumnDefinitions="*,Auto" RowDefinitions="32,Auto">
                                 <TextBlock Text="仅修正排版" Style="{StaticResource RowTitle}"/>
                                 <TextBlock Grid.Column="1" Text="离线" Style="{StaticResource SizeLabel}"/>
                                 <TextBlock Grid.Row="1" Grid.ColumnSpan="2" Margin="0,-2,0,0"
-                                           Text="只调整汉字的上下位置，保留现有汉化和存档。" Style="{StaticResource Description}"/>
+                                           Text="修正对白中高低不齐的汉字，保留现有汉化和存档。" Style="{StaticResource Description}"/>
                             </Grid>
                         </RadioButton>
                     </StackPanel>

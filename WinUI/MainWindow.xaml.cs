@@ -208,9 +208,9 @@ public sealed partial class MainWindow : Window
         StatusIcon.Foreground = (Brush)Application.Current.Resources[color];
     }
 
-    private static string StateText(Snapshot state) => state.Kind == Kind.Steam ? "Steam 原版，尚未安装汉化" :
+    private static string StateText(Snapshot state) => state.Kind == Kind.Steam ? "Steam 原版，尚未汉化" :
         (state.Kind == Kind.Full ? "已安装补全包汉化" : "已安装独立汉化") +
-        (state.Fixed ? "，排版已修正" : "，排版尚未修正");
+        (state.Fixed ? "，排版已修正" : "，尚未修正排版");
 
     private void RefreshView()
     {
@@ -223,18 +223,18 @@ public sealed partial class MainWindow : Window
         if (current == null)
         {
             if (hasError)
-                StatusLine("无法使用此目录", "\uEA39", "SystemFillColorCriticalBrush");
+                StatusLine("游戏目录检查未通过", "\uEA39", "SystemFillColorCriticalBrush");
             else
-                StatusLine(String.IsNullOrWhiteSpace(Location.Text) ? "请选择游戏目录" : "按 Enter 或 F5 检查新目录",
+                StatusLine(String.IsNullOrWhiteSpace(Location.Text) ? "请选择游戏目录" : "按 Enter 或 F5 检查这个目录",
                            "\uE946", "TextFillColorSecondaryBrush");
-            Hint.Text = hasError ? failure : "检查只读取游戏文件。安装或撤销前会再次确认。";
+            Hint.Text = hasError ? failure : "选择目录后会自动检查游戏文件，确认操作后才会修改文件。";
             return;
         }
 
         var s = current.State;
         var history = current.History;
         var warning = current.Warning;
-        if (history.PreviousError != null) warning = "上一层备份异常，无法撤销整次安装。请查看详情。";
+        if (history.PreviousError != null) warning = "之前的备份有问题，暂时无法撤销整次安装。请点“查看详情”。";
         StatusLine(StateText(s), warning == null ? "\uE73E" : "\uE7BA",
                    warning == null ? "SystemFillColorSuccessBrush" : "SystemFillColorCautionBrush");
         var availability = new RouteState(current, mode);
@@ -243,24 +243,24 @@ public sealed partial class MainWindow : Window
         string message;
         if (availability.Apply)
         {
-            message = mode == Mode.Font ? "将备份并替换中文字库，无需开新档。" :
-                "工具会备份游戏文件。请另行备份存档，安装后开新档。";
+            message = mode == Mode.Font ? "工具会先备份中文字库。修正后可继续使用原存档。" :
+                "工具只备份游戏文件。请另行备份存档，安装后开新档。";
         }
         else
         {
             message = mode switch
             {
-                Mode.Font when s.Fixed => "当前字库已修正，无需重复操作。",
-                Mode.Font when s.Kind == Kind.Steam => "请先安装独立汉化或补全包汉化。",
-                Mode.Jack when s.Kind != Kind.Steam => "独立汉化只能安装在 Steam 原版上。",
+                Mode.Font when s.Fixed => "排版已修正，无需再次操作。",
+                Mode.Font when s.Kind == Kind.Steam => "请先选择“独立汉化”或“补全包汉化”。两项都包含排版修正。",
+                Mode.Jack when s.Kind != Kind.Steam => "“独立汉化”只适用于尚未汉化的 Steam 原版。",
                 Mode.Full when s.Kind == Kind.Full => "补全包已经安装，无需重复操作。",
                 _ => availability.Reason
             };
             if (Undo.IsEnabled) message = mode == Mode.Font
-                ? "可恢复修正前的字库，保留现有汉化。"
-                : "可以撤销这次安装，恢复安装前的文件。";
+                ? "点“仅撤销排版”可恢复原来的字库，保留汉化。"
+                : "点左下角的撤销按钮，可恢复安装前的游戏文件。";
             else if (history.Top != null && history.Top.Mode != mode)
-                message += " 最近一次操作为“" + RouteNames[(int)history.Top.Mode] + "”。";
+                message += " 上一次操作是“" + RouteNames[(int)history.Top.Mode] + "”。";
         }
         Hint.Text = warning ?? message;
     }
@@ -298,7 +298,7 @@ public sealed partial class MainWindow : Window
             Dismiss.Visibility = canCancel ? Visibility.Collapsed : Visibility.Visible;
             Cancel.IsEnabled = canCancel && !download.IsCancellationRequested;
             if (download != null)
-                Hint.Text = canCancel ? "取消或断线后，再次执行同一操作即可尝试续传。" : "操作进行中，请勿移动或修改游戏文件。";
+                Hint.Text = canCancel ? "取消或断线后，等进度保存完毕，再选同一项安装即可尝试续传。" : "请等操作完成，期间不要启动游戏或改动游戏文件。";
         });
     }
 
@@ -311,14 +311,14 @@ public sealed partial class MainWindow : Window
         SetBusy(true);
         Details.Visibility = Visibility.Collapsed;
         StatusLine("正在检查游戏文件…", "\uE895", "TextFillColorSecondaryBrush");
-        Hint.Text = "只读检查，不会修改游戏文件。";
+        Hint.Text = "正在检查，游戏文件不会被修改。";
         ProgressLabel.Text = "正在检查游戏目录…";
         try
         {
             string raw = (folder ?? "").Trim().Trim('"');
             SetLocation(raw);
             if (String.IsNullOrWhiteSpace(raw) || !Path.IsPathFullyQualified(raw))
-                throw new IOException("请输入完整路径，或点“浏览”选择游戏根目录。");
+                throw new IOException("请输入完整路径，或点“浏览…”选择含 LITBUS_WIN32.exe 的文件夹。");
             string path = Path.GetFullPath(raw);
             SetLocation(path);
             var report = Reporter();
@@ -367,8 +367,8 @@ public sealed partial class MainWindow : Window
         await Dialog("LBEE FontFix",
             "适用于 Little Busters! English Edition（Steam）。\n\n" +
             "支持 Jack-Myth 2026.10.1 和 Oya4me v1.7.6。\n" +
-            "Jack-Myth 2026.12.19 已自带排版修正，无需叠加本工具。\n\n" +
-            "仅修正排版可离线完成。下载中断后，请保留工具目录中的续传记录。\n\n" +
+            "Jack-Myth 2026.12.19 已修正排版，无需再用本工具。\n\n" +
+            "排版修正无需联网。续传补丁时，请从原目录打开工具。\n\n" +
             "游戏版权归 Key / VISUAL ARTS 所有。",
             titleTemplate: (DataTemplate)Root.Resources["AboutTitle"]);
     }
@@ -387,10 +387,10 @@ public sealed partial class MainWindow : Window
                 catch (Exception ex) { text += "无法检查安装包。" + ex.Message + "\n\n"; }
             }
             var history = current.History;
-            text += history.Top == null ? "此目录没有可用的撤销记录。" :
-                "最近一次操作为“" + RouteNames[(int)history.Top.Mode] + "”。\n备份目录\n" + history.Root;
-            if (history.Top?.Bundled == true) text += "\n\n可以选择“仅修正排版”，单独撤销随附的排版修正。";
-            if (history.PreviousError != null) text += "\n\n上一层备份异常，已停用整层撤销。\n" + history.PreviousError;
+            text += history.Top == null ? "本工具在这个游戏目录下没有可撤销的操作。" :
+                "上一次操作是“" + RouteNames[(int)history.Top.Mode] + "”。\n备份目录\n" + history.Root;
+            if (history.Top?.Bundled == true) text += "\n\n要保留汉化，请选“仅修正排版”，再点“仅撤销排版”。";
+            if (history.PreviousError != null) text += "\n\n之前的备份有问题，暂时无法撤销整次安装。\n" + history.PreviousError;
             if (current.Warning != null) text += "\n\n" + current.Warning;
         }
         await Dialog("检查结果", text);
@@ -409,13 +409,13 @@ public sealed partial class MainWindow : Window
 
     private static string Describe(Mode mode, bool undo, bool local)
     {
-        if (undo) return mode == Mode.Font ? "恢复上次修正前的字库，保留汉化和存档。" :
-            "恢复安装前的文件，移走本次新增的文件。不会转换或删除存档。";
-        if (mode == Mode.Font) return "将备份并替换 files\\FONT.PAK，不改动剧情、图片、语音和存档。";
+        if (undo) return mode == Mode.Font ? "将恢复修正前的字库，保留现有汉化和存档。" :
+            "将恢复安装前的游戏文件，并移除本次安装新增的文件。存档不会改变。";
+        if (mode == Mode.Font) return "将备份中文字库并调整汉字的上下位置。剧情、图片、语音和存档都不变。";
         return Download.SpaceInfo(mode, local) + "\n\n" + (mode == Mode.Jack ?
-            "将安装 Jack-Myth 2026.10.1 旧版。若想使用新版汉化，请取消并从原作者发布页下载。\n\n请在 Jack-Myth 窗口按键确认，若要求选择目录请取消。进游戏后选择英文显示中文。" :
-            "将安装 Oya4me v1.7.6，更新剧情、图片、语音、字库和汉化 DLL。安装可能需要几分钟。") +
-            "\n\n请先退出游戏并另行备份存档。更新剧情后旧档可能无法使用，请开新档。";
+            "将安装 Jack-Myth 2026.10.1 旧版汉化。\n如需最新版，请取消并前往原作者的发布页。\n\n请按 Jack-Myth 窗口的提示按键。若要求另选目录，请取消。\n进入游戏后选择英文即可显示中文。" :
+            "将安装 Oya4me v1.7.6，补全剧情、图片和语音，并修正排版。") +
+            "\n\n请退出游戏并备份存档。旧档可能不兼容，安装后请开新档。";
     }
 
     private async Task Change(bool undo)
@@ -442,16 +442,16 @@ public sealed partial class MainWindow : Window
             result = await Task.Run(() =>
             {
                 var op = new Operations(prior.Game, report);
-                if (op.Identity != prior.Identity) throw new IOException("游戏目录内容已变化，请重新检查。");
+                if (op.Identity != prior.Identity) throw new IOException("游戏文件已变化。请按 F5 重新检查，再选择操作。");
                 if (needsPackage && local != Download.HasLocalPackage(mode))
-                    throw new IOException("工具旁的安装包已变化，请重新确认安装方式和所需空间。");
+                    throw new IOException("工具旁的安装包有变化。请重新选择操作，核对所需空间。");
                 op.Execute(mode, undo, tokenSource.Token, Packages.Build);
-                return op.Warning ?? ("备份与撤销记录\n" + op.History.Root);
+                return op.Warning ?? ("游戏文件备份和撤销记录保存在\n" + op.History.Root);
             });
             title = label + "完成";
         }
         catch (Download.Cancelled ex) { title = "下载已取消"; result = ex.Message; }
-        catch (OperationCanceledException) { title = "已取消"; result = "请重新检查游戏目录。"; }
+        catch (OperationCanceledException) { title = "已取消"; result = "请确认游戏目录后再试。"; }
         catch (Exception ex) { title = "操作未完成"; result = ex.Message; }
         finally { download = null; }
         try { await Dialog(title, result); }

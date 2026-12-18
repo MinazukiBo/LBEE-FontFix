@@ -52,7 +52,7 @@ internal static class Resources {
         if (mode == Mode.Font) return new [] { Font };
         if (mode == Mode.Jack) return Keys.Where(JackFile).ToArray();
         if (mode == Mode.Full) return Keys;
-        throw new InvalidDataException("未知操作。");
+        throw new InvalidDataException("无法识别这项操作。请重新选择。");
     }
     internal static string At(string root, string key) {
         return Path.Combine(root,key.Replace('/',Path.DirectorySeparatorChar));
@@ -66,7 +66,7 @@ internal static class Resources {
         try {
             var attrs = File.GetAttributes(absolute);
             if ((attrs & FileAttributes.ReparsePoint) != 0)
-                throw new IOException("拒绝通过链接操作 " + path);
+                throw new IOException("请使用文件或文件夹的实际路径。无法通过链接访问以下位置：" + path);
             return true;
         } catch (FileNotFoundException) { return false; }
           catch (DirectoryNotFoundException) { return false; }
@@ -75,7 +75,7 @@ internal static class Resources {
         return Exists(path) ? Patch.Hash(path) : "-";
     }
     internal static void Match(string path, string hash) {
-        if (Digest(path) != hash) throw new IOException("文件缺失、版本不符或已变化：" + path);
+        if (Digest(path) != hash) throw new IOException("文件缺失、版本不符或已被修改，请核对以下路径：" + path);
     }
     internal static void RequireExecutable(string game) {
         Match(At(game,Exe),BaseExe);
@@ -88,16 +88,16 @@ internal static class Resources {
                 actual = BitConverter.ToString(sha.ComputeHash(input)).Replace("-","");
         }
         if (actual != expected && key == Script)
-            throw new IOException("无法识别 SCRIPT.PAK。支持 Steam 原版、Jack-Myth 2026.10.1 和 Oya4me v1.7.6。若已安装 Jack-Myth 2026.12.19，无需再用本工具。");
-        if (actual != expected) throw new IOException("与 Steam 原版不符，已停止：" + key);
+            throw new IOException("无法识别剧情文件 SCRIPT.PAK。请确认所选目录是 Steam 原版、Jack-Myth 2026.10.1 或 Oya4me v1.7.6。Jack-Myth 2026.12.19 已修正排版，无需再用本工具。");
+        if (actual != expected) throw new IOException("以下文件与 Steam 原版不符，请核对游戏目录和已装补丁：" + key);
     }
     internal static Snapshot Inspect(string game, Action<string,int> progress) {
-        if (!Patch.Valid(game)) throw new IOException("请选择 Steam 游戏根目录。");
+        if (!Patch.Valid(game)) throw new IOException("请选择同时包含 LITBUS_WIN32.exe 和 files 的游戏文件夹。");
         RequireExecutable(game);
         var s = new Snapshot();
         string script;
         string scriptPath = At(game,Script);
-        if (!Exists(scriptPath)) throw new IOException("缺少 SCRIPT.PAK。");
+        if (!Exists(scriptPath)) throw new IOException("找不到 files\\SCRIPT.PAK。请确认选中了完整的游戏目录。");
         using (var locked = File.OpenRead(scriptPath)) {
             script = Patch.Hash(scriptPath);
             if (script == Patch.Script) s.Kind = Kind.Full;
@@ -106,7 +106,7 @@ internal static class Resources {
         }
         int i = 0;
         foreach (var k in Keys) {
-            progress("校验 " + k, ++i * 100 / Keys.Length);
+            progress("正在检查 " + k, ++i * 100 / Keys.Length);
             string path = At(game,k);
             if (k == Script) { s.Hash[k] = script; continue; }
             if (s.Kind == Kind.Steam || (s.Kind == Kind.Jack && !JackFile(k))) {
@@ -117,9 +117,9 @@ internal static class Resources {
             string h = s.Hash[k] = Digest(path);
             if (k == Font) {
                 if (h != Patch.Before && h != Patch.After && !Patch.IsCompatibleVariant(h))
-                    throw new IOException("不支持当前 FONT.PAK。");
+                    throw new IOException("找不到兼容的中文字库 FONT.PAK。请核对已安装的汉化版本。");
             } else if (h != Expected[k] && !(k == Oth && h == PreviousOth))
-                throw new IOException("汉化资源不匹配：" + k);
+                throw new IOException("以下文件与当前汉化版本不符，请检查是否混装了其他补丁：" + k);
         }
         return s;
     }
@@ -134,7 +134,7 @@ internal static class Resources {
         } else if (hash == Expected[k] || (mode == Mode.Jack && k == Oth && hash == PreviousOth)) {
             return hash;
         }
-        throw new IOException("暂存资源不匹配，未安装：" + k);
+        throw new IOException("以下文件未通过校验，本次安装已停止：" + k);
     }
 }
 
@@ -148,19 +148,19 @@ internal sealed class Snapshot {
         get { return string.Join(",",Resources.Keys.Select(k => Hash[k])); }
     }
     internal void RequireSame(string other) {
-        if (Fingerprint != other) throw new IOException("游戏文件与记录不符，未授权覆盖。请检查其他修改。");
+        if (Fingerprint != other) throw new IOException("游戏文件与上次记录不符，已停止操作。请检查游戏是否更新或安装过其他补丁。");
     }
     internal void Allow(Mode mode, string game) {
         if (mode == Mode.Font) {
-            if (Kind == Kind.Steam) throw new IOException("Steam 原版没有中文字库，请先选择汉化路线。");
-            if (Fixed) throw new IOException("字库已修正，无需重复操作。");
+            if (Kind == Kind.Steam) throw new IOException("Steam 原版没有中文字库。请选择“独立汉化”或“补全包汉化”。");
+            if (Fixed) throw new IOException("排版已修正，无需再次操作。");
             return;
         }
         if (Kind == Kind.Full || (mode == Mode.Jack && Kind != Kind.Steam))
-            throw new IOException("此路线不适用，请先检查现有汉化或撤销本工具的上次安装。");
+            throw new IOException("当前汉化不支持此操作。请核对已安装的版本，或先撤销上一次安装。");
         if (Resources.Exists(Resources.At(game,Resources.Backup)) ||
             Resources.Exists(Resources.At(game,Resources.Voice+".bak")) ||
             Resources.Exists(Resources.At(game,"files/template")))
-            throw new IOException("发现旧安装备份或模板，无法安全安装。请保留并核对。");
+            throw new IOException("发现旧备份或模板，已停止安装。请保留这些文件，先核对原来的汉化版本。");
     }
 }

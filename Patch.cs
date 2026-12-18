@@ -61,7 +61,7 @@ internal static class Patch {
     internal static void Align(string file) {
         string source = Resources.Digest(file);
         if (source != Before && !IsCompatibleVariant(source))
-            throw new IOException("字库版本不匹配。");
+            throw new IOException("字库版本不受支持。请核对已安装的汉化版本。");
         byte[] bytes = File.ReadAllBytes(file);
         int last = -1, changes = 0;
         using (var reader = new StreamReader(Assembly.GetExecutingAssembly().GetManifestResourceStream("offsets.csv"))) {
@@ -70,14 +70,14 @@ internal static class Patch {
                 var fields = reader.ReadLine().Split(',');
                 int pos = int.Parse(fields[0]), shift = int.Parse(fields[1]);
                 if (pos <= last || pos >= bytes.Length || shift < -1 || shift > 2)
-                    throw new InvalidDataException("偏移表有误。");
+                    throw new InvalidDataException("工具中的排版数据有误，已停止修正。请重新下载本工具。");
                 // Absolute Y values, including zero for baseline alignment.
                 bytes[pos] = unchecked((byte)shift);
                 last = pos;
                 changes++;
             }
         }
-        if (changes != 2934) throw new InvalidDataException("偏移表不完整。");
+        if (changes != 2934) throw new InvalidDataException("工具中的排版数据不完整，已停止修正。请重新下载本工具。");
         // Do not write through a link substituted for the staged input.
         string output = file + ".aligned";
         Resources.Match(output,"-");

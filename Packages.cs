@@ -12,7 +12,7 @@ internal static class Packages {
     const string Voices = "BAB6B75B9E65D635B175B1F36A0986584835CADF94F4197125943F0193CBF623";
 
     static void Extract(ZipArchiveEntry entry,string target) {
-        if (entry == null) throw new InvalidDataException("安装包缺少 " + Path.GetFileName(target));
+        if (entry == null) throw new InvalidDataException("安装包不完整，缺少文件 " + Path.GetFileName(target));
         Resources.Match(target,"-");
         Directory.CreateDirectory(Path.GetDirectoryName(target));
         using (var input = entry.Open())
@@ -43,7 +43,7 @@ internal static class Packages {
                         string name = entry.FullName;
                         if (!name.StartsWith(prefix,StringComparison.Ordinal) ||
                             name.Contains("..") || name.IndexOfAny(new[]{'\\',':'}) >= 0 || name.Contains("//"))
-                            throw new InvalidDataException("汉化包路径异常。");
+                            throw new InvalidDataException("汉化包中的文件路径异常，已停止安装。");
                         if (name.EndsWith("/",StringComparison.Ordinal) || name.EndsWith("/hactool.exe",StringComparison.Ordinal)) continue;
                         Extract(entry,Resources.At(tools,name.Substring(prefix.Length)));
                     }
@@ -71,10 +71,10 @@ internal static class Packages {
                 UseShellExecute=false, WorkingDirectory=Path.GetDirectoryName(exe), CreateNoWindow=!interactive
             };
             using (var process = Process.Start(start)) {
-                if (process == null) throw new IOException("无法启动 " + Path.GetFileName(exe));
+                if (process == null) throw new IOException("无法启动安装所需的程序。请检查该文件是否被拦截：" + Path.GetFileName(exe));
                 process.WaitForExit();
                 if (process.ExitCode != 0)
-                    throw new IOException(Path.GetFileName(exe)+" 退出码 "+process.ExitCode);
+                    throw new IOException(Path.GetFileName(exe)+" 未能完成操作，安装已停止。错误代码 "+process.ExitCode);
             }
         }
     }
@@ -83,21 +83,21 @@ internal static class Packages {
                                CancellationToken cancel,Action<string,int> progress) {
         if (mode != Mode.Jack && mode != Mode.Full) throw new InvalidOperationException();
         bool jack = mode == Mode.Jack;
-        progress("获取并校验上游文件…",0);
+        progress("正在准备汉化安装包…",0);
         string package = Download.Ensure(mode,work,cancel,progress);
         cancel.ThrowIfCancellationRequested();
-        progress("校验并提取到独立暂存目录…",0);
+        progress("正在校验并解压安装包…",0);
         string tools = jack ? Operations.NewFolder(Path.GetTempPath(),"LBEE-"+Guid.NewGuid().ToString("N"))
                             : Operations.NewFolder(work,"tools");
         try {
             if (jack && tools.Contains(" "))
-                throw new IOException("Jack-Myth 要求汉化程序路径无空格，请改用不含空格的 TEMP 目录。");
+                throw new IOException("独立汉化程序无法从含空格的临时目录运行。请使用路径不含空格的 Windows 临时目录（TEMP）。无需移动游戏。");
             Unpack(mode,package,work,stage,tools);
             cancel.ThrowIfCancellationRequested();
             if (jack) {
-                progress("准备 Steam 原版副本…",0);
+                progress("正在准备安装所需的游戏文件…",0);
                 var original = Resources.Inspect(game,progress);
-                if (original.Kind != Kind.Steam) throw new IOException("独立汉化仅接受原版。");
+                if (original.Kind != Kind.Steam) throw new IOException("只有尚未汉化的 Steam 原版可以安装独立汉化。");
                 foreach (string k in Resources.Scope(mode))
                     if (k != Resources.Dll) Operations.Copy(Resources.At(game,k),Resources.At(stage,k),original.Hash[k]);
                 // The upstream console reads a key even with --Skip_Description.
@@ -105,7 +105,7 @@ internal static class Packages {
                 string main = Path.Combine(stage,Resources.Exe);
                 Operations.Copy(Path.Combine(game,Resources.Exe),main,Resources.BaseExe);
                 string luck = Resources.At(tools,"Files/lucksystem.exe"), cz = Resources.At(tools,"Files/czutil.exe");
-                progress("请在 Jack-Myth 窗口按键并等待完成。若要求选择游戏目录，请取消。",0);
+                progress("请按 Jack-Myth 窗口的提示按键。若要求另选目录，请取消。",0);
                 using (var stagedExe = File.OpenRead(main))
                 using (var a = File.OpenRead(luck))
                 using (var b = File.OpenRead(cz)) {
@@ -115,7 +115,7 @@ internal static class Packages {
                     Run(Path.Combine(tools,"LBEE_TranslationPatch.exe"),"--LBEE_EXE \""+main+"\"",Translator,true);
                 }
             } else {
-                progress("在暂存副本中合并语音…",0);
+                progress("正在合并语音，可能需要几分钟…",0);
                 string voice = Resources.At(stage,Resources.Voice), data = Path.Combine(tools,"voices.bin");
                 Operations.Copy(Resources.At(game,Resources.Voice),voice,Resources.BaseVoice);
                 using (var locked = File.OpenRead(data)) {

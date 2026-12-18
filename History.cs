@@ -19,14 +19,14 @@ internal sealed class Layer {
         var f = line.Split('|');
         if (f.Length != 5 || !Regex.IsMatch(f[0],@"\A[0-9a-f]{32}\z") ||
             !new[]{"Jack","Full","Font"}.Contains(f[1]) || (f[2] != "0" && f[2] != "1"))
-            throw new InvalidDataException("撤销清单格式异常。");
+            throw new InvalidDataException("无法读取撤销记录。请保留游戏目录中的 .lbee-history 文件夹。");
         var item = new Layer {Id=f[0], Mode=(Mode)Enum.Parse(typeof(Mode),f[1]),
                               Bundled=f[2]=="1", Before=f[3], After=f[4]};
         foreach (string list in new[]{item.Before,item.After}) {
             var fields = list.Split(',');
             if (fields.Length != Resources.Keys.Length ||
                 fields.Any(h => h!="-" && !Regex.IsMatch(h,@"\A[A-F0-9]{64}\z")))
-                throw new InvalidDataException("撤销清单指纹异常。");
+                throw new InvalidDataException("撤销记录中的文件信息异常。请保留 .lbee-history 文件夹。");
         }
         return item;
     }
@@ -50,11 +50,11 @@ internal sealed class History {
         Initial = Resources.Digest(Index);
         if (Resources.Exists(Pending)) ReadPending();
         if (Initial == "-" || new FileInfo(Index).Length > 1048576)
-            throw new IOException("撤销清单缺失或异常，请保留 " + Root);
+            throw new IOException("找不到完整的撤销记录。请保留以下文件夹：" + Root);
         foreach (string line in Read(Index).Skip(1)) {
             var item = Layer.Parse(line);
             if (Top != null && Top.After != item.Before)
-                throw new IOException("撤销记录不连续，已停止。");
+                throw new IOException("前后两次的撤销记录不一致。请保留备份，暂时不要重新安装。");
             Items.Add(item);
         }
     }
@@ -76,7 +76,7 @@ internal sealed class History {
         return digest;
     }
     void ReadPending() {
-        string message="上次操作未完成或无法确认，请保留备份和暂存目录并人工核对："+Pending;
+        string message="无法确认上次操作是否完成。请先保留备份和临时文件，不要重装，也不要删除以下文件："+Pending;
         if (new FileInfo(Pending).Length > 16384) throw new IOException(message);
         using (var locked = File.OpenRead(Pending)) {
             string[] fields;
@@ -104,21 +104,21 @@ internal sealed class History {
         try {
             var data = ProtectedData.Unprotect(File.ReadAllBytes(path),entropy,DataProtectionScope.CurrentUser);
             string[] lines = Encoding.UTF8.GetString(data).Split('\n');
-            if (lines[0] != header) throw new IOException("不支持的撤销清单版本。");
+            if (lines[0] != header) throw new IOException("当前工具无法读取此版本的撤销记录。请使用原来安装时的工具。");
             return lines;
         } catch (CryptographicException) {
-            throw new IOException("清单已损坏或用户、目录不匹配，无法安全撤销。");
+            throw new IOException("无法读取撤销记录。请使用安装时的 Windows 账号和原游戏目录。若仍失败，请保留备份。");
         }
     }
     internal void Prepare(string path) {
         string text = string.Join("\n", new[]{header}.Concat(Items.Select(i => i.Encode())));
         var data = ProtectedData.Protect(Encoding.UTF8.GetBytes(text),entropy,DataProtectionScope.CurrentUser);
-        if (data.Length > 1048576) throw new IOException("撤销清单过大，已停止。");
+        if (data.Length > 1048576) throw new IOException("撤销记录过大，已停止操作。请保留现有备份。");
         using (var file = new FileStream(path,FileMode.CreateNew,FileAccess.Write)) {
             file.Write(data,0,data.Length);
             file.Flush(true);
         }
-        if (string.Join("\n",Read(path)) != text) throw new IOException("清单写入校验失败。");
+        if (string.Join("\n",Read(path)) != text) throw new IOException("无法保存完整的撤销记录。请检查游戏所在盘的可用空间和写入权限。");
     }
     internal void Initialize(string game,string work) {
         Resources.Match(Index,Initial);

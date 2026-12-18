@@ -44,9 +44,9 @@ def run_checks(source, root, exe):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("game", type=Path, help="Test copy with a supported game executable")
-    parser.add_argument("--app", type=Path, required=True, help="Trusted v1.1.0 release executable")
+    parser.add_argument("--app", type=Path, required=True, help="Trusted v1.1.1 release executable")
     args = parser.parse_args()
-    if args.app.name.lower() != "lbee-fontfix-v1.1.0.exe":
-        parser.error("Use the single-file v1.1.0 release, never the historical EXE.")
+    if args.app.name.lower() != "lbee-fontfix-v1.1.1.exe":
+        parser.error("Use the single-file v1.1.1 release, never the historical EXE.")
     with TemporaryDirectory(prefix="LBEE test ") as tmp:
         run_checks(args.game, Path(tmp), args.app.resolve(strict=True))

@@ -35,7 +35,7 @@
 
 ## 本地校验
 
-v1.1.0的应用程序集和 v1.0.1 的 EXE 均内嵌完整四列表格。程序使用前两列写入偏移，后两列用于查阅。修改外部 CSV 不会改变已编译程序。以下命令使用本版源码和 Python 3.9 或更高版本，仅依赖标准库，玩家直接使用 EXE 时不需要 Python。
+v1.1.1 的应用程序集和 v1.0.1 的 EXE 均内嵌完整四列表格。程序使用前两列写入偏移，后两列用于查阅。修改外部 CSV 不会改变已编译程序。以下命令使用本版源码和 Python 3.9 或更高版本，仅依赖标准库，玩家直接使用 EXE 时不需要 Python。
 
 ```powershell
 # 核对表格统计、偏移数据和说明中的历史版本摘要
@@ -49,10 +49,10 @@ python tools/verify_offsets.py --font "D:\SteamLibrary\steamapps\common\Little B
 
 ## 从字形像素复核排版
 
-本项目还提供 `tools/verify_pixels.py`。准备一份原始汉化字库与一份修正后字库，分别对应 README 中列出的两项 SHA-256。脚本仅用 Python 3.9+ 标准库。可选的 `--app` 仅读取构建目录中未压缩的应用 DLL，检查内嵌偏移表与当前 CSV 是否一致。单文件 EXE 已压缩，请先按 [README](README.md#从源码构建) 构建或省略该参数。
+本项目还提供 `tools/verify_pixels.py`。准备一份原始汉化字库与一份修正后字库，分别对应[字库摘要](docs/BUILD.md)中的两项 SHA-256。脚本仅用 Python 3.9+ 标准库。可选的 `--app` 仅读取构建目录中未压缩的应用 DLL，检查内嵌偏移表与当前 CSV 是否一致。单文件 EXE 已压缩，请先按 [构建说明](docs/BUILD.md) 构建或省略该参数。
 
 ```powershell
-$dll = '.\WinUI\bin\x64\Release\net10.0-windows10.0.26100.0\win-x64\LBEE-FontFix-v1.1.0.dll'
+$dll = '.\WinUI\bin\x64\Release\net10.0-windows10.0.26100.0\win-x64\LBEE-FontFix-v1.1.1.dll'
 python tools/verify_pixels.py --before "D:\LBEE-test\原始汉化\FONT.PAK" --after "D:\LBEE-test\已修正\FONT.PAK" --app $dll
 ```
 

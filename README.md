@@ -1,161 +1,105 @@
 <img src="WinUI/Assets/FontFix.png" alt="" align="right" width="72" height="72">
 
-# LBEE FontFix · 简体中文汉化与排版修正
+# LBEE FontFix · 中文排版修正与汉化安装
 
-适用于 Windows 版 **Little Busters! English Edition**（Steam）。如果同一行对白里的汉字忽高忽低，可以单独修正兼容版本的中文字库，保留现有剧情、语音和存档。
+**[下载 v1.1.1 正式版（约 71 MB）](https://github.com/MinazukiBo/LBEE-FontFix/releases/download/v1.1.1/LBEE-FontFix-v1.1.1.exe)**　[发布说明](https://github.com/MinazukiBo/LBEE-FontFix/releases/tag/v1.1.1)　[校验文件](https://github.com/MinazukiBo/LBEE-FontFix/releases/download/v1.1.1/SHA256SUMS.txt)
 
-**[下载 v1.1.0 正式版 · WinUI 3（约 71 MB）](https://github.com/MinazukiBo/LBEE-FontFix/releases/download/v1.1.0/LBEE-FontFix-v1.1.0.exe)**　[发布说明与校验文件](https://github.com/MinazukiBo/LBEE-FontFix/releases/tag/v1.1.0)　[从源码构建](#从源码构建)
+适用于 Steam 版《Little Busters! English Edition》。可安装简体中文汉化或补全包。如果只想修正对白中高低不齐的汉字，选“仅修正排版”就能继续使用原存档。
 
-> **归档说明**　v1.1.0 保留旧版汉化的排版修正、安装与撤销功能，支持范围固定在下列版本。在线安装需要上游下载链接可用。若链接失效，可使用校验通过的本地原包。仅修正排版和撤销均可离线完成。
+推荐使用 Windows 10 22H2 或 Windows 11（64 位）。只需下载 `LBEE-FontFix-v1.1.1.exe`，双击即可使用。工具自带运行环境，会按需下载补丁。建议把工具放在“下载”等可写入的文件夹里，方便中断后续传。
 
-## 我需要这个工具吗？
+已经用 v1.1.0 修正过排版或安装过汉化？这次只更新了工具里的说明和提示，**无需重新安装汉化或再次修正排版**。
 
-- **第一次只想装简体中文汉化**　推荐直接使用 [Jack-Myth 的 Steam 补丁](https://github.com/Jack-Myth/LBEE_TranslationPatch/releases/latest)。作者从 [2026.12.19](https://github.com/Jack-Myth/LBEE_TranslationPatch/releases/tag/2026.12.19) 起在生成字库时处理了字体浮动，详见 [原作者回复](https://github.com/Jack-Myth/LBEE_TranslationPatch/issues/178#issuecomment-7854341275)。
-- **已装 Jack-Myth 2026.12.19**　无需叠加本工具。v1.1.0 不支持这一版的安装包和字库，请勿替换安装包或套用旧偏移表。
-- **已装 Jack-Myth 2026.10.1 或 Oya4me v1.7.6**　需要调整排版时，选“仅修正排版”。通过校验即可离线处理，排版正常则无需操作。
-- **需要补全包或指定旧版**　选“补全包汉化”可安装 Oya4me v1.7.6。选“独立汉化”固定安装 Jack-Myth 2026.10.1，保留原版语音。
+## 我该选哪一项？
 
-## 下载与安装
+| 你想做什么 | 在工具中选择 | 适用情况 |
+| --- | --- | --- |
+| 保留汉化和存档，只调整汉字位置 | **仅修正排版** | 已安装 Jack-Myth 2026.10.1 或 Oya4me v1.7.6，可离线完成 |
+| 补全剧情、图片和语音 | **补全包汉化** | 从 Steam 原版或 Jack-Myth 2026.10.1 安装 Oya4me v1.7.6 |
+| 安装旧版汉化，保留原版语音 | **独立汉化** | 从 Steam 原版安装 Jack-Myth 2026.10.1 |
 
-请下载 **`LBEE-FontFix-v1.1.0.exe`**。正式版图标是一颗棒球和一本翻开的蓝色书，窗口标题显示“v1.1.0”，文件属性中的产品版本为 `1.1.0`。这一版采用 WinUI 3，修复了多次中断后丢失新增下载进度的问题。
+两种汉化都包含排版修正，安装后不用再修一次。如果只想安装最新版简体中文，推荐直接使用 [Jack-Myth 的 Steam 汉化补丁](https://github.com/Jack-Myth/LBEE_TranslationPatch/releases/latest)。[2026.12.19 版](https://github.com/Jack-Myth/LBEE_TranslationPatch/releases/tag/2026.12.19) 已修正排版，无需再使用本工具。
 
-**推荐使用 Windows 10 22H2 或 Windows 11（x64）。** 最低系统内部版本为 19041。可在“设置 → 系统 → 系统信息”中查看 Windows 版本和系统类型。本次实测使用 Windows 11。
+## 安装步骤
 
-单个 EXE 自带 .NET 10 和 Windows App SDK 运行文件，首次打开会在临时目录解压约 162 MB。把工具放在自己可写的文件夹内，便于保存下载进度。
+1. **退出游戏。** 如果要安装独立汉化或补全包，请先备份存档。这两项会更换剧情脚本，旧存档可能无法读取，安装后请开新档。仅修正排版无需开新档。
+2. **双击打开工具，确认游戏目录。** 如果没有自动找到游戏，点“浏览…”，选择同时包含 `LITBUS_WIN32.exe` 和 `files` 的文件夹。
+3. **选择操作并确认。** 选中上表中的一项，点右下角的“修正排版”“安装补全包”或“安装独立汉化”。核对提示后确认，等工具提示完成再启动游戏。
 
-程序未签名，请先[核对文件的 SHA-256](#校验下载文件)。历史发布中的 `LBEE-FontFix.exe` 对应 [v1.0.1 旧版](https://github.com/MinazukiBo/LBEE-FontFix/blob/v1.0.1/README.md)，仅有独立汉化时可能进入补全安装流程，请核对文件名。
-
-**请退出游戏并备份存档，优先在独立副本上测试。** 安装汉化或补全会修改剧情脚本，可能导致旧档无法使用。安装后请开新档。只修正排版无需开新档。工具不迁移、覆盖或删除存档，撤销文件改动也无法转换存档。
-
-| 选择操作 | 适用的起点 | 会改什么 | 撤销后 |
-| --- | --- | --- | --- |
-| **独立汉化** | 通过校验的 Steam 原版 | 安装 Jack-Myth 2026.10.1 汉化，更新剧情、界面图片、字库和汉化 DLL，修正排版，保留原版语音 | 恢复原版并移走本次新增的 DLL |
-| **补全包汉化** | 原版或兼容的独立汉化 | 安装 Oya4me v1.7.6 所含的汉化与补全，更新剧情、图片、语音、字库和汉化 DLL，修正排版 | 回到安装前的版本与排版状态 |
-| **仅修正排版** | 兼容的独立汉化或补全包汉化，排版尚未修正 | 离线替换 `files\FONT.PAK`，保留剧情、图片、语音和 DLL | 恢复修正前的字库，保留原有汉化 |
-
-## 怎么选、怎么用
-
-1. 退出游戏，打开 `LBEE-FontFix-v1.1.0.exe`。核对自动识别的目录，或点“浏览…”选择含 `LITBUS_WIN32.exe` 和 `files` 的游戏根目录。也可以粘贴完整路径，按 Enter 或 F5 检查。点入目录框会展开省略的路径。打开和重新检查都只读。
-2. 在“选择操作”下点选一项。核对当前状态和底部提示，点“查看详情”可看完整路径和撤销记录。未经汉化的原版不能直接修排版。若 `files` 下有 `LBEE_ZH_H_backup`、`VOICE0.PAK.bak` 或 `template`，两条安装路线都会停止，请保留并核对这些文件。仅排版仍可用于通过校验的汉化。
-3. 确认操作后等待校验和写入结束。**独立汉化**会弹出 Jack-Myth 原程序，请阅读说明、按键并关闭完成提示。程序收到的是暂存副本路径，若意外要求手选游戏目录请取消，不要选真实目录。进游戏后选择英文显示中文。**补全包**只提取必要文件，并在副本上运行语音合并工具，不启动会处理旧存档的补全向导。
-4. 完成后重新检查。校验通过表示已知文件符合预期。首次使用请在自己的游戏副本中检查对白和换行。安装涉及剧情脚本的汉化或补全后请开新档。命令行操作见 [Agent 检查、安装与撤销](README-AGENT.md)。
-
-从 PowerShell 打开指定副本时，可直接传入副本根目录，跳过自动定位。确认框会再次显示完整路径，默认选中“取消”。
-
-```powershell
-.\LBEE-FontFix-v1.1.0.exe --ui --game "D:\LBEE 测试副本"
-```
-
-## 如何撤销
-
-选中要撤销的操作，点左下角的撤销按钮，核对路径和恢复范围后确认。
-
-- 安装时附带的排版可以单独撤销。先选“仅修正排版”，再点左下角的“仅撤销排版”，即可恢复该汉化自带的中文字库。也可直接撤销整次安装。
-- 每次新操作独立记录，按从新到旧的顺序撤销。例如先装独立汉化，再装补全，须先撤销补全才可撤销独立汉化。单独撤销排版后又重新修正的，也要先撤销最新这次排版。
-- **只能撤销本工具在当前目录记录的操作。** 已由其他工具安装的汉化可以只修排版，撤销这次排版不会卸载原有汉化。旧版的 `FONT.PAK.before-*.bak`、`LBEE_ZH_H_backup` 或 `VOICE0.PAK.bak` 不能作为本版的整套撤销凭据。
-- 游戏目录内的 `.lbee-history` 保存每次操作的备份和受当前 Windows 用户保护的清单。请保留原目录、账号和备份。撤销会校验当前文件与备份，只移走本工具新增且仍匹配的文件，已用过的备份仍会保留并占用磁盘空间。若后续修改、清单损坏或备份缺失导致校验失败，不强行恢复。
-- 若提示上一层备份异常，整层撤销会停用。只撤销安装附带的排版仍可单独检查。
-- 如果提示“文件和撤销记录已更新”，说明本次更改已经生效。请点“重新检查”，无需重复安装。程序会核对标记、清单、文件及相关备份，确认匹配后才会在下次写入前清理标记。无法确认的旧标记会继续阻止写入。
-- 写入出错时会尝试回滚。若提示中断或回滚不完整，请保留 `.lbee-history` 和 `.lbee-stage-*`，记录报错并人工核对。不要自行删除 `pending` 或强制重试。
+> **安装独立汉化时**，请按 Jack-Myth 窗口的提示按键，完成后关闭该窗口。如果它要求另外选择游戏目录，请取消。进入游戏后选择英文即可显示中文。
 
 ## 补丁大小和安装空间
 
-**补全包本身约 1.03 GB。** 安装时还要复制部分游戏本体文件、解压、合并语音，并保存可撤销的备份。游戏装好后，工具会检查游戏所在盘还剩多少可用空间。确认框按实际安装方式只显示一个数值。
+**补全包的下载量约为 1.03 GB。** 安装时还要临时复制部分游戏本体文件、合并语音和保存备份。下表列出装好游戏后，游戏所在盘还需留出的可用空间。
 
-| 操作 | 补丁文件 | 游戏所在盘还需留出的可用空间 |
+| 安装方式 | 补丁大小 | 所需可用空间 |
 | --- | --- | --- |
-| 独立汉化 | [Jack-Myth Steam ZIP](https://github.com/Jack-Myth/LBEE_TranslationPatch/releases/tag/2026.10.1) `LBEE_TranslationPatch.zip`，约 33 MB | 至少 6 GiB，另需可写且路径不含空格的 `TEMP` 目录 |
-| 补全包，在线下载或续传 | [Oya4me v1.7.6](https://github.com/suixin0306-crypto/LBEE-Uncensored-Patch/releases/tag/v1.7.6) `LBEE_Uncensored_Patch_v1.7.6_setup.exe`，约 1.03 GB | 至少 18 GiB，含下载时的临时文件 |
-| 补全包，已有本地原包 | 同一个约 1.03 GB 的完整安装包，与工具放在同一文件夹 | 至少 16 GiB |
-| 仅排版及所有撤销 | 不下载 | 预留字库或待恢复文件的副本空间 |
+| 独立汉化 | 约 33 MB | 至少 6 GiB |
+| 补全包汉化，在线下载或续传 | 约 1.03 GB | 至少 18 GiB |
+| 补全包汉化，已有完整安装包 | 约 1.03 GB，无需再下载 | 至少 16 GiB |
 
-两种补全包安装方式任选其一，空间要求不用相加。安装成功后工具会清理本次暂存文件，保留撤销备份。表中 MB 和 GB 表示补丁的十进制大小，GiB 按 1,073,741,824 字节计算。
+补全包按实际安装方式预留空间，两个数值无需相加。仅修正排版和撤销都不需要下载。
 
-### 下载中断后怎么办
+## 常见问题
 
-**等工具提示已保存的字节数，再用同一 Windows 账号，从原目录打开工具，选择同一项安装操作。** 下载时可以点“取消下载”。正常取消或断线后，工具会尝试保存最新进度。即使连续中断多次，也会从最近一次成功保存的位置请求续传。强制结束进程或断电可能丢失本次新增进度。
+<details>
+<summary>下载中断了，怎么继续？</summary>
 
-- **有完整原包**　按上表保留原文件名，放在工具旁。工具优先使用它，校验不符时会停止。不会修改原包。
-- **已有下载进度**　工具优先核对旁边的 `.lbee.resume` 记录。没有新记录时，可以从旧版 `.lbee.part` 的副本继续。旧文件始终保留。完整下载通过 SHA-256 校验后，工具会尝试清理本次使用且未变化的续传记录。
-- **新进度未能保存**　请查看提示中的可用进度。确认工具所在文件夹可写、文件未被占用。新旧进度在更新时会短暂共存。工具与游戏在不同盘时，补全包建议另在工具盘留出约 2 GiB 空间。
-- **服务器未接受续传**　工具会在暂存目录从头接收。若再次中断时还没超过原进度，已有记录会保留。
-- **提示缓存损坏或不匹配**　先退出工具，将提示点名的缓存移到别处，再重试。也可使用完整原包。请保留游戏目录中的 `.lbee-history` 和备份。
+想暂停时，点“取消下载”，等工具提示已保存进度再退出。不要强行关闭程序，否则可能丢失本次新增的进度。
 
-以上流程只涉及安装包下载。仅修正排版和所有撤销操作都不需要下载。仓库不分发上游汉化包、游戏资源或存档。
+保留工具旁以 `.lbee.resume` 结尾的文件。用同一 Windows 账号，从原文件夹打开工具，再选同一项安装。服务器不支持续传时，工具会重新下载。
 
-## 修改范围
+如果在线下载失败，也可以从原作者的发布页下载对应版本的完整补丁，放在工具旁。请保留以下文件名，无需解压或手动运行。
 
-制作偏移表时检查了 8 个字号的 10,899 个补入或重绘字形。以同字号原有汉字的垂直中心中位数为参照，用 7 组透明度阈值复核偏差。以 28 号对白里的“搜寻队员”为例，“寻”和“员”各下移 1 像素，“搜”和“队”保持原位置。
+- [独立汉化 2026.10.1](https://github.com/Jack-Myth/LBEE_TranslationPatch/releases/tag/2026.10.1)　`LBEE_TranslationPatch.zip`
+- [补全包 v1.7.6](https://github.com/suixin0306-crypto/LBEE-Uncensored-Patch/releases/tag/v1.7.6)　`LBEE_Uncensored_Patch_v1.7.6_setup.exe`
 
-相对汉化原版，共调整 2,184 个字形，涉及 1,468 个不同汉字。字形图片、字宽和字符映射保持原样。
+</details>
 
-### 查询单个汉字
+<details>
+<summary>怎么备份存档？</summary>
 
-打开 [offsets.csv](offsets.csv)，搜索汉字并核对字号。例如 `857694,1,28,寻` 表示把 28 号“寻”的纵向偏移设为向下 1 像素。`Offset` 是文件里的字节位置，`Shift` 才是像素值。表格用于查阅和构建，运行已发布的 EXE 无需另下 CSV。
+先退出游戏。工具只备份要修改的游戏文件，请把下列位置中已有的存档文件夹复制到别处。两个位置都有存档时，请分别备份。
 
-[查看字段定义、各字号统计和只读校验方法](OFFSETS.md)
+- Steam 安装目录下的 `userdata\<你的账号目录>\635940\remote`
+- `%APPDATA%\VisualArts\Little Busters! English Edition\savedata`
 
-## 校验下载文件
+</details>
 
-在下载目录打开 PowerShell，运行下面的命令。将输出与表中第一行比较，大小写可以忽略。若不一致，请勿运行。
+<details>
+<summary>按钮点不了，或者提示版本不匹配怎么办？</summary>
 
-```powershell
-(Get-FileHash -LiteralPath '.\LBEE-FontFix-v1.1.0.exe' -Algorithm SHA256).Hash
-```
+点“查看详情”核对路径和文件名。Steam 原版需要先安装汉化，排版已修正时无需重复操作。装过其他版本汉化的玩家请先核对兼容版本，不要混装补丁。
 
-| 校验对象 | SHA-256 |
+如果提示发现旧备份或安装中断，请保留现有文件和备份。不要删除 `.lbee-history` 或 `.lbee-stage-*` 文件夹来强行重装。
+
+如果独立汉化提示临时目录含空格，指的是 Windows 临时目录（`TEMP`）。无需移动游戏文件夹。
+
+</details>
+
+<details>
+<summary>如何撤销排版修正或汉化？</summary>
+
+退出游戏，打开工具，选择要撤销的那一项，点左下角的撤销按钮。只想恢复原来的字库时，选择“仅修正排版”，再点“仅撤销排版”，汉化会保留。
+
+只能撤销本工具在当前目录中记录的操作。做过多次修改时，从最近一次开始撤销。请使用原来的 Windows 账号，并保留游戏目录下的 `.lbee-history` 文件夹。撤销不会转换存档。
+
+</details>
+
+<details>
+<summary>如何确认下载的文件？</summary>
+
+程序未签名。请从本仓库的[正式版发布页](https://github.com/MinazukiBo/LBEE-FontFix/releases/tag/v1.1.1)下载，核对文件名和 SHA-256。校验值不一致时请勿运行。若下载的是不带版本号的 `LBEE-FontFix.exe`，请改用 v1.1.1，以免误装补全包。
+
+| 文件 | SHA-256 |
 | --- | --- |
-| LBEE-FontFix-v1.1.0.exe | `8d4ebaa44c49f41fb42a6dc7c9cb523576c4b7bc843a19325654767a36bddbbe` |
-| LBEE-FontFix.exe v1.0.1 | `96E368050311F43A0D34A14DFBC47E0B9D7E27726CAFA0243C344E5F3DA26ED5` |
-| Jack-Myth 2026.10.1 Steam ZIP | `AB3DF88EB98C3E03E72B4A567AB0D67B75B8A9E6517F34767DB89611360761D0` |
-| Oya4me v1.7.6 安装器 | `570064BA249594A96495995AD65F0F6D08BEA40348B4B06F920EC1082E5AC4C6` |
-| 修正前 FONT.PAK | `3FFF3BB234B3954FB6A4F78CB12CAA8955326AA5B83E296E3292C447ADDFCD04` |
-| 修正后 FONT.PAK | `2E0C007A52DF65461A51A8D9E0307943D451C5C5FEA5B981DAD4926B7954655D` |
+| `LBEE-FontFix-v1.1.1.exe`（当前版本） | `37e354442368584c787df4bbcb60b08d66f6c5c1ea38cb5891b749ac428c1bc6` |
+| `LBEE-FontFix.exe`（旧版 v1.0.1） | `96E368050311F43A0D34A14DFBC47E0B9D7E27726CAFA0243C344E5F3DA26ED5` |
 
-## 从源码构建
-
-使用 Windows x64、.NET 10 SDK 和 PowerShell。本次构建使用 SDK 10.0.405，依赖版本记录在 `WinUI\packages.lock.json`。在源码根目录运行下列命令，首次还原需要访问 NuGet。输出在 `publish` 目录中。自行构建的文件哈希可能不同。
-
-```powershell
-$project = '.\WinUI\LBEE.WinUI.csproj'
-dotnet restore $project -r win-x64 -p:Platform=x64 --locked-mode --source https://api.nuget.org/v3/index.json
-if ($LASTEXITCODE -ne 0) { throw '还原失败' }
-dotnet publish $project -c Release -r win-x64 --self-contained true -p:Platform=x64 --no-restore -o .\publish
-```
-
-### 已验证的范围
-
-**排版与读档**　本版使用与此前实测相同的偏移表与字库写入逻辑。已在独立游戏副本中核实仅排版时只替换中文字库，撤销可还原原始文件。此前的游戏内测试使用相同剧情脚本，三个普通档和一个快速档都能读取并继续。另用修正前字库保存，退出后换成修正后的字库，再次启动并读回，测试长句的换行位置相同。以上只覆盖实测存档和场景，无法据此判断更换剧情脚本后的旧档兼容性。
-
-**安装与下载**　用本版的下载代码从两个指定来源下载，连续取消两次后再继续。完整文件均通过 SHA-256 校验。在已有独立汉化的副本中实测了安装补全包、合并语音、单独撤销排版和撤销补全包，最终文件与操作前一致。直接从未修改的 Steam 原版安装两条路线只做了模拟测试。
-
-**界面**　发布构建检查了浅色和深色主题下的单选项对齐、说明换行、读屏提示及两种安装方式的版本和空间提示。此前的 WinUI 3 测试构建实测了选择操作、取消确认、修正排版和撤销。另在窗口内连续取消两次补全包下载，保存进度从 261,320,780 增至 402,026,787 字节。新进程对本地测试服务发出 `Range: bytes=402026787-`，只接收剩余数据就得到了与原包相同的 SHA-256。测试服务还覆盖断线、服务器忽略续传、内容损坏和进度被占用等情况。
-
-命令行实测了原始中文字库和两份受支持的旧修正版，输出逐字节相同。重复修正被拦截，撤销后分别回到各自的输入。另对 8 个字号做了[字形像素检查](OFFSETS.md#从字形像素复核排版)。游戏内实测了 28 号普通对白，并在副本中用专用测试行检查了 16 号的 11 个小字。它们都按预期上移，未见主体笔画缺失。
-
-### 隔离测试
-
-使用 Python 3.9+ 运行 `python tools/test_routes.py`。脚本在临时目录编译使用合成指纹、偏移表和模拟上游输出的测试程序，验证命令行分派、文件保护、分层撤销、操作标记恢复、空间边界及失败回滚。Windows 上的模拟测试使用系统 .NET Framework 编译器。`tools/RouteTest.cs` 检查 WinUI 使用的按钮启用条件。这个测试不打开窗口、游戏或上游程序。
-
-Windows 下先按上文构建，再运行以下测试。下载测试会在独立进程中加载构建目录中的应用 DLL，请仅使用可信构建。服务只监听本机回环地址，测试使用合成数据，逐次核对请求位置并比较最终文件。文件保护测试只从指定的游戏副本取样，所有命令指向新建的临时目录。
-
-```powershell
-$dll = '.\WinUI\bin\x64\Release\net10.0-windows10.0.26100.0\win-x64\LBEE-FontFix-v1.1.0.dll'
-python tools/test_download.py $dll
-python tools/verify_offsets.py
-# 可选，在 Windows 桌面短暂打开独立测试窗口，核对浅色、深色、单选项对齐、说明换行和安装空间文案
-python tools/test_layout.py
-# 可选，需要已知游戏副本
-python tools/test_guards.py "D:\LBEE 测试副本" --app .\publish\LBEE-FontFix-v1.1.0.exe
-```
-
-`tools/verify_offsets.py` 只读核查偏移表。另有历史 v1.0.1 EXE 时可用 `--release` 指定文件并核查摘要。详见 [OFFSETS.md](OFFSETS.md)。
+</details>
 
 ## 来源与致谢
 
-- 游戏由 Key / VISUAL ARTS 制作发行，请支持正版。
-- 补全及安装向导来自 Oya4me 的 [LBEE-Uncensored-Patch](https://github.com/suixin0306-crypto/LBEE-Uncensored-Patch)。请遵守原作者个人学习交流用途的说明。
-- 中文汉化来自 Jack-Myth 的 [LBEE_TranslationPatch](https://github.com/Jack-Myth/LBEE_TranslationPatch/releases/tag/2026.10.1)。
-- 自带的 .NET 和 Windows App SDK 等组件的许可及声明见[第三方组件说明](https://github.com/MinazukiBo/LBEE-FontFix/releases/download/v1.1.0/THIRD-PARTY-NOTICES.txt)。
+游戏由 Key / VISUAL ARTS 制作发行，请支持正版。感谢 [Jack-Myth](https://github.com/Jack-Myth/LBEE_TranslationPatch) 提供简体中文汉化，感谢 [Oya4me](https://github.com/suixin0306-crypto/LBEE-Uncensored-Patch) 提供补全包。请遵守原作者的使用说明，补全包仅供个人学习交流。
 
-本工具没有获得上述作者的官方背书。各项原作及上游资源的权利归各自权利人所有。
+本工具为非官方作品，不包含游戏、汉化包或存档。[第三方组件说明](https://github.com/MinazukiBo/LBEE-FontFix/releases/download/v1.1.1/THIRD-PARTY-NOTICES.txt)

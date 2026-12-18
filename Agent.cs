@@ -34,7 +34,7 @@ internal static class Agent {
         int error = 20;
         try {
             game = game==null ? Patch.Detect() : Path.GetFullPath(game);
-            if (!Patch.Valid(game)) return Result(20,"GAME_NOT_FOUND 请指定唯一的 Steam 游戏根目录。");
+            if (!Patch.Valid(game)) return Result(20,"GAME_NOT_FOUND 请用 --game 指定包含 LITBUS_WIN32.exe 和 files 的游戏目录。");
             Log("GAME "+game);
             error = 21;
             bool announced=false;
@@ -48,7 +48,7 @@ internal static class Agent {
             if (check) {
                 op.CheckUndo();
                 if (op.Warning!=null) Log("WARNING "+op.Warning);
-                if (op.History.PreviousError!=null) Log("WARNING 上一层备份异常，已禁用整层撤销。"+op.History.PreviousError);
+                if (op.History.PreviousError!=null) Log("WARNING 之前的备份有问题，暂时无法撤销整次安装。"+op.History.PreviousError);
                 foreach (Mode route in Enum.GetValues(typeof(Mode)))
                     if (op.History.CanUndo(route)) Log("UNDO "+route.ToString().ToLowerInvariant());
                 if (op.State.Kind==Kind.Steam) return Result(11,"NEEDS_TRANSLATION");
@@ -61,8 +61,8 @@ internal static class Agent {
             op.Allow(mode,undo);
             error = 24;
             if (!undo && mode!=Mode.Font)
-                Log("NOTICE 请先另行备份存档，安装后开新档。"+(mode==Mode.Jack ?
-                    "请在 Jack-Myth 窗口按键确认。若要求手选目录，请取消。" : "补全包校验通过后会合并语音，请稍候。"));
+                Log("NOTICE 安装会更换剧情脚本。请先备份存档，安装后开新档。"+(mode==Mode.Jack ?
+                    "请按 Jack-Myth 窗口的提示按键。若要求另选目录，请取消。" : "补全包校验通过后会合并语音，请稍候。"));
             op.Execute(mode,undo,CancellationToken.None,Packages.Build);
             if (op.Warning!=null) Log("WARNING "+op.Warning);
             Log("HISTORY "+op.History.Root);

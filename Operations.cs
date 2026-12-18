@@ -23,7 +23,7 @@ internal sealed class Operations {
             State.RequireSame(History.CommittedState);
             Resources.Match(History.Index,History.Initial);
             if (History.Top!=null) History.VerifyBackup(History.Top);
-            Warning="上次更改已生效，操作标记将在下次写入前清理。请勿手动删除。";
+            Warning="上次更改已生效，无需重复操作。工具会在下次修改前清理临时标记，请勿手动删除。";
         }
     }
     internal string Identity {
@@ -32,7 +32,7 @@ internal sealed class Operations {
     internal void Allow(Mode mode, bool undo) {
         if (!undo) State.Allow(mode,Game);
         else if (!History.CanUndo(mode))
-            throw new IOException("没有此路线的可用记录，或须先撤销更新的操作。旧版备份不能用于本次撤销。");
+            throw new IOException("暂时无法撤销这项操作。请先撤销最近的修改。若本工具没有相应记录，就无法撤销。");
     }
     internal delegate void Produce(Mode mode,string game,string work,string stage,
                                    CancellationToken cancel,Action<string,int> progress);
@@ -43,12 +43,12 @@ internal sealed class Operations {
         using (var guard = new Mutex(false,"LBEE-FontFix-Deploy")) {
             bool locked;
             try { locked = guard.WaitOne(0); } catch (AbandonedMutexException) { locked = true; }
-            if (!locked) throw new IOException("已有操作正在进行。");
+            if (!locked) throw new IOException("工具正在处理其他操作。请等它完成后再试。");
             try {
                 if (undo && mode==History.Top.Mode) {
                     History.VerifyPrevious();
                     if (History.PreviousError!=null)
-                        throw new IOException("上一层备份异常，未替换文件。"+History.PreviousError);
+                        throw new IOException("之前的备份有问题，本次没有替换游戏文件。"+History.PreviousError);
                 }
                 if (!undo && History.Top != null) History.VerifyBackup(History.Top);
                 if (History.CommittedMarker!=null) {
@@ -56,7 +56,7 @@ internal sealed class Operations {
                     Resources.Inspect(Game,progress).RequireSame(History.CommittedState);
                     if (History.Top!=null) History.VerifyBackup(History.Top);
                     try { History.ClearPending(History.CommittedMarker); }
-                    catch (IOException e) { throw new IOException("上次更改已生效，标记仍无法清理。本次未写入。"+e.Message,e); }
+                    catch (IOException e) { throw new IOException("上次更改已生效，临时标记仍被占用或无法清理。本次没有修改游戏文件。"+e.Message,e); }
                     Warning=null;
                 }
                 ExecuteLocked(mode,undo,cancel,produce);
@@ -67,9 +67,9 @@ internal sealed class Operations {
 
     internal static string NewFolder(string parent,string name) {
         string folder = Path.Combine(parent,name);
-        if (Resources.Exists(folder)) throw new IOException("暂存目录冲突：" + folder);
+        if (Resources.Exists(folder)) throw new IOException("临时文件夹已存在。请保留它并检查以下路径：" + folder);
         Directory.CreateDirectory(folder);
-        if (!Resources.Exists(folder)) throw new IOException("无法创建 " + folder);
+        if (!Resources.Exists(folder)) throw new IOException("无法创建文件夹。请检查以下位置的写入权限：" + folder);
         return folder;
     }
     internal static void Copy(string from,string to,string digest) {
@@ -93,7 +93,7 @@ internal sealed class Operations {
             Layer added = null;
             if (undo) {
                 var last = History.Top;
-                progress("核对本次备份…",0);
+                progress("正在检查备份文件…",0);
                 History.VerifyBackup(last);
                 if (mode == Mode.Font && last.Bundled) {
                     Copy(Path.Combine(History.Folder(last),"bundled.font"),Resources.At(stage,Resources.Font),Patch.Before);
@@ -133,7 +133,7 @@ internal sealed class Operations {
             bool committed=false;
             try {
                 if (added != null) {
-                    progress("保存并验证安装前备份…",0);
+                    progress("正在备份并检查原有游戏文件…",0);
                     string folder = NewFolder(History.Root,id);
                     foreach (string k in scope)
                         Copy(Resources.At(Game,k),Resources.At(folder,k),State.Hash[k]);
@@ -149,16 +149,16 @@ internal sealed class Operations {
                     catch (Exception e) {
                         if (!committed) {
                             keep=true;
-                            throw new IOException("操作未完成，标记清理失败。请保留 "+work+" 和 "+History.Root+"。"+e.Message,e);
+                            throw new IOException("操作未完成，无法清理临时标记。请勿重新安装，请保留 "+work+" 和 "+History.Root+"。"+e.Message,e);
                         }
-                        Warning="文件和撤销记录已更新。操作标记未清理，请重新检查，勿重复安装。"+History.Pending;
+                        Warning="更改已生效，无需重复操作。请重新检查游戏目录，勿删除以下临时文件："+History.Pending;
                     }
                 }
             }
         } finally {
             if (!keep) {
                 try { RemoveStage(work); }
-                catch { progress("请保留并检查暂存目录 " + work,0); }
+                catch { progress("请保留这个临时文件夹并检查其内容：" + work,0); }
             }
         }
     }
@@ -207,7 +207,7 @@ internal sealed class Operations {
                 if (before == after) continue;
                 string current = Resources.At(Game,k), source = Resources.At(stage,k);
                 string prior = Path.Combine(old,Path.GetFileName(k));
-                progress("替换 " + k,done.Count*100/scope.Length);
+                progress("正在更新 " + k,done.Count*100/scope.Length);
                 Patch.RequireClosed();
                 Resources.RequireExecutable(Game);
                 Resources.Match(source,after);
@@ -247,7 +247,7 @@ internal sealed class Operations {
             }
             if (failed.Count > 0) {
                 keep = true;
-                throw new IOException("回滚不完整：" + string.Join(",",failed) + "。请保留 " + work + " 和 " + History.Root,failure);
+                throw new IOException("以下文件未能恢复原状，请先不要启动游戏或重装：" + string.Join(",",failed) + "。请保留 " + work + " 和 " + History.Root,failure);
             }
             throw;
         }
