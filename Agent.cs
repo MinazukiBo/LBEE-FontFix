@@ -37,12 +37,20 @@ internal static class Agent {
             if (!Patch.Valid(game)) return Result(20,"GAME_NOT_FOUND 请指定唯一的 Steam 游戏根目录。");
             Log("GAME "+game);
             error = 21;
-            var op = new Operations(game,delegate {});
+            bool announced=false;
+            var op = new Operations(game,delegate(string message,int value) {
+                if (value<0 && value!=Download.CheckingCache && !announced) {
+                    Log("DOWNLOAD "+message);
+                    announced=true;
+                }
+            });
             Log("STATE "+op.State.Kind+" "+(op.State.Fixed ? "ALIGNED" : "UNALIGNED"));
-            if (check && op.History.Top!=null) op.History.VerifyBackup(op.History.Top);
-            foreach (Mode route in Enum.GetValues(typeof(Mode)))
-                if (op.History.CanUndo(route)) Log("UNDO "+route.ToString().ToLowerInvariant());
             if (check) {
+                op.CheckUndo();
+                if (op.Warning!=null) Log("WARNING "+op.Warning);
+                if (op.History.PreviousError!=null) Log("WARNING 上一层备份异常，已禁用整层撤销。"+op.History.PreviousError);
+                foreach (Mode route in Enum.GetValues(typeof(Mode)))
+                    if (op.History.CanUndo(route)) Log("UNDO "+route.ToString().ToLowerInvariant());
                 if (op.State.Kind==Kind.Steam) return Result(11,"NEEDS_TRANSLATION");
                 if (!op.State.Fixed) return Result(10,"NEEDS_FONT");
                 return Result(0,"READY");
@@ -53,8 +61,10 @@ internal static class Agent {
             op.Allow(mode,undo);
             error = 24;
             if (!undo && mode!=Mode.Font)
-                Log("NOTICE 请先另行备份存档，安装后开新档。独立汉化需要在上游窗口按键确认。");
+                Log("NOTICE 请先另行备份存档，安装后开新档。"+(mode==Mode.Jack ?
+                    "请在 Jack-Myth 窗口按键确认。若要求手选目录，请取消。" : "补全包校验通过后会合并语音，请稍候。"));
             op.Execute(mode,undo,CancellationToken.None,Packages.Build);
+            if (op.Warning!=null) Log("WARNING "+op.Warning);
             Log("HISTORY "+op.History.Root);
             return Result(0,undo ? "RESTORED" : "READY");
         } catch (Exception ex) { return Result(error,"ERROR "+ex.Message); }

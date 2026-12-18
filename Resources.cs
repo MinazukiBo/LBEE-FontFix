@@ -87,6 +87,8 @@ internal static class Resources {
             using (var sha = SHA1.Create())
                 actual = BitConverter.ToString(sha.ComputeHash(input)).Replace("-","");
         }
+        if (actual != expected && key == Script)
+            throw new IOException("无法识别 SCRIPT.PAK。支持 Steam 原版、Jack-Myth 2026.10.1 和 Oya4me v1.7.6。若已安装 Jack-Myth 2026.12.19，无需再用本工具。");
         if (actual != expected) throw new IOException("与 Steam 原版不符，已停止：" + key);
     }
     internal static Snapshot Inspect(string game, Action<string,int> progress) {

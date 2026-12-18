@@ -35,6 +35,7 @@ def build(tmp):
     # Only substitute input fingerprints, the embedded offset resource and the
     # package producer. Keep the real CLI, checks, DPAPI, I/O and undo engine.
     src = {p.name: p.read_text("utf-8") for p in ROOT.glob("*.cs")}
+    src["RouteTest.cs"] = (ROOT / "tools/RouteTest.cs").read_text("utf-8")
     for key, value in dict(BaseExe=stock[EXE], VanillaFont=stock[FONT],
                            BaseVoice=stock["files/VOICE0.PAK"], ChineseScript=jack["files/SCRIPT.PAK"],
                            PreviousOth=jack["files/OTHCG.PAK"], SteamScriptSha1=stock["files/SCRIPT.PAK"],
@@ -71,6 +72,27 @@ internal static class Packages {
     }
 }
 '''
+    # Each synthetic suite gets its own lock, independent of real game operations.
+    src["Operations.cs"] = src["Operations.cs"].replace(
+        '"LBEE-FontFix-Deploy"', '"LBEE-Fixture-' + sha(str(tmp).encode())[:24] + '"')
+    hook = "try { File.Delete(Pending); return; }"
+    assert src["History.cs"].count(hook) == 1
+    src["History.cs"] = src["History.cs"].replace(hook, """
+            try {
+                if (Environment.GetEnvironmentVariable("LBEE_TEST_CHANGE")=="busy")
+                    throw new IOException("injected marker contention");
+                File.Delete(Pending); return;
+            }""")
+    hook = "if (args.Length == 0) return Usage();"
+    assert src["Agent.cs"].count(hook) == 1
+    src["Agent.cs"] = src["Agent.cs"].replace(hook, """
+        if (args[0]=="--test-space") {
+            try {
+                Download.RequireSpace((Mode)Enum.Parse(typeof(Mode),args[1]),args[2]=="local",long.Parse(args[3]));
+                return 0;
+            } catch (IOException ex) { return Result(24,"ERROR "+ex.Message); }
+        }
+        """ + hook)
     hook = "done.Push(k);"
     assert src["Operations.cs"].count(hook) == 1
     src["Operations.cs"] = src["Operations.cs"].replace(hook, hook + '''
@@ -103,8 +125,8 @@ internal static class Packages {
     csc = (Path(os.environ["SystemRoot"]) / "Microsoft.NET/Framework64/v4.0.30319/csc.exe"
            if os.name == "nt" else "mcs")
     subprocess.run([csc, "-nologo", "-target:exe", "-out:fixture.exe", "-resource:fixture.csv,offsets.csv",
-                    "-r:System.Drawing.dll", "-r:System.Windows.Forms.dll", "-r:System.Security.dll",
-                    "-r:System.IO.Compression.dll", *src], cwd=tmp, check=True)
+                    "-r:System.Security.dll",
+                    "-r:System.IO.Compression.dll", "-r:System.Net.Http.dll", *src], cwd=tmp, check=True)
 
 
 def snapshot(g, all_files=False):
@@ -114,6 +136,13 @@ def snapshot(g, all_files=False):
 
 def run(tmp):
     build(tmp)
+    def ui(g, expected):
+        old = snapshot(g, True)
+        subprocess.run([*platform, tmp / "fixture.exe", "--test-choices", g, expected],
+                       cwd=tmp, check=True, timeout=30)
+        assert old == snapshot(g, True)
+        print("OK: shared WinUI route states", g.name, expected)
+
     def game(name, files):
         g = tmp / name
         (g / "files").mkdir(parents=True)
@@ -141,12 +170,28 @@ def run(tmp):
         assert (g / "savedata/user.sav").read_bytes() == b"unchanged"
         assert (g / "files/other.mod").read_bytes() == b"keep"
 
+        return result.stdout.decode("utf-8")
+
     def assert_state(g, expected):
         for k in keys + [EXE]:
             p = g / k
             assert (p.read_bytes() if p.exists() else None) == expected.get(k), k
 
+    g = game("space",stock)
+    for mode, source, gib in (("Jack","local",6), ("Jack","download",6),
+                              ("Full","local",16), ("Full","download",18)):
+        for delta in (-1, 0, 1):
+            log = call(g, f"--test-space {mode} {source} {gib*2**30+delta}",
+                       24 if delta<0 else 0, readonly=True)
+            if delta < 0:
+                size = "33 MB" if mode == "Jack" else "1.03 GB"
+                assert f"补丁约 {size}" in log and "游戏本体文件" in log
+                assert ("使用本地安装包" if source == "local" else "在线安装") in log
+                assert f"另留至少 {gib} GiB 可用空间" in log and log.count(" GiB") == 1
+                assert len(log.splitlines()) == 1
+    print("OK: exact disk thresholds, package size and only one applicable free-space message")
     g = game("Steam original", stock)
+    ui(g, "A-A---")
     call(g, "--check", 11, readonly=True)
     call(g, "--deploy", 20, readonly=True)
     call(g, "--deploy --mode font", 21, readonly=True)
@@ -158,6 +203,7 @@ def run(tmp):
     for route, output in (("jack", jack), ("full", full)):
         call(g, "--deploy --mode " + route)
         assert_state(g, {**output, FONT: fixed})
+        ui(g, "-UA--U" if route=="jack" else "---U-U")
         call(g, "--check", readonly=True)
         call(g, "--deploy --mode jack", 21, readonly=True)
         call(g, "--deploy --mode font", 21, readonly=True)
@@ -244,6 +290,7 @@ def run(tmp):
     call(g,"--undo --mode jack",21,readonly=True)
     print("OK: staged substitution, mid-operation change and pre-existing third-party install")
     g = game("unknown", {**stock, DLL:b"unrelated"})
+    ui(g, "------")
     call(g, "--deploy --mode jack", 21, readonly=True)
     g = game("unknown-image", {**stock,"files/GM.PAK":b"modified"})
     call(g, "--deploy --mode full", 21, readonly=True)
@@ -265,6 +312,53 @@ def run(tmp):
     index = g / ".lbee-history/stack.dat"
     index.write_bytes(b"tampered")
     call(g,"--undo --mode jack",21,readonly=True)
+    g = game("previous backup",stock)
+    call(g,"--deploy --mode jack")
+    previous = next((g / ".lbee-history").glob("*/files/FONT.PAK"))
+    assert "Jack-Myth" not in call(g,"--deploy --mode full")
+    previous.write_bytes(b"lower backup changed")
+    ui(g, "-----U")
+    output = call(g,"--check",readonly=True)
+    assert "WARNING" in output and "UNDO full" not in output and "UNDO font" in output
+    assert "FONT.PAK" in call(g,"--undo --mode full",24,readonly=True)
+    call(g,"--undo --mode font")
+    assert_state(g,full)
+    assert "UNDO full" not in call(g,"--check",10,readonly=True)
+    call(g,"--undo --mode full",24,readonly=True)
+    previous.write_bytes(stock[FONT])
+    call(g,"--undo --mode full")
+    call(g,"--undo --mode jack")
+    assert_state(g,stock)
+    print("OK: previous backup blocks whole-layer undo before writes, bundled font still works")
+
+    g = game("busy marker",jack)
+    marker = g / ".lbee-history/pending"
+    assert "WARNING" in call(g,"--deploy --mode font",change="busy")
+    assert marker.is_file()
+    assert "UNDO font" in call(g,"--check",readonly=True)
+    saved = marker.read_bytes()
+    marker.write_bytes(b"0"*32)
+    call(g,"--check",21,readonly=True)
+    marker.write_bytes(saved[:-8])
+    call(g,"--undo --mode font",21,readonly=True)
+    marker.write_bytes(saved)
+    call(g,"--undo --mode font",24,change="busy",readonly=True)
+    call(g,"--undo --mode font")
+    assert not marker.exists()
+    marker.write_bytes(saved)
+    call(g,"--check",21,readonly=True)
+    marker.unlink()
+    call(g,"--deploy --mode font")
+    assert "WARNING" in call(g,"--undo --mode font",change="busy")
+    assert "WARNING" in call(g,"--check",10,readonly=True)
+    (g / FONT).write_bytes(variant)
+    call(g,"--check",21,readonly=True)
+    (g / FONT).write_bytes(jack[FONT])
+    call(g,"--deploy --mode font")
+    assert not marker.exists()
+    call(g,"--undo --mode font")
+    assert_state(g,jack)
+    print("OK: cleanup after commit and last undo, tampering, stale marker, no writes on check")
     g = game("interruption", full)
     (g / ".lbee-history").mkdir()
     (g / ".lbee-history/pending").write_bytes(b"interrupted")

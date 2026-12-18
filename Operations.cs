@@ -8,12 +8,23 @@ internal sealed class Operations {
     internal readonly History History;
     internal readonly string Game;
     readonly Action<string,int> progress;
+    internal string Warning { get; private set; }
+    internal void CheckUndo() {
+        if (History.Top!=null) History.VerifyBackup(History.Top);
+        History.VerifyPrevious();
+    }
     internal Operations(string game, Action<string,int> report) {
         Game = Path.GetFullPath(game);
         progress = report;
         History = new History(Game);
         State = Resources.Inspect(Game,report);
         if (History.Top != null) State.RequireSame(History.Top.After);
+        if (History.CommittedMarker!=null) {
+            State.RequireSame(History.CommittedState);
+            Resources.Match(History.Index,History.Initial);
+            if (History.Top!=null) History.VerifyBackup(History.Top);
+            Warning="上次更改已生效，操作标记将在下次写入前清理。请勿手动删除。";
+        }
     }
     internal string Identity {
         get { return State.Fingerprint + "|" + (History.Top == null ? "-" : History.Top.Id); }
@@ -34,7 +45,20 @@ internal sealed class Operations {
             try { locked = guard.WaitOne(0); } catch (AbandonedMutexException) { locked = true; }
             if (!locked) throw new IOException("已有操作正在进行。");
             try {
+                if (undo && mode==History.Top.Mode) {
+                    History.VerifyPrevious();
+                    if (History.PreviousError!=null)
+                        throw new IOException("上一层备份异常，未替换文件。"+History.PreviousError);
+                }
                 if (!undo && History.Top != null) History.VerifyBackup(History.Top);
+                if (History.CommittedMarker!=null) {
+                    Resources.Match(History.Index,History.Initial);
+                    Resources.Inspect(Game,progress).RequireSame(History.CommittedState);
+                    if (History.Top!=null) History.VerifyBackup(History.Top);
+                    try { History.ClearPending(History.CommittedMarker); }
+                    catch (IOException e) { throw new IOException("上次更改已生效，标记仍无法清理。本次未写入。"+e.Message,e); }
+                    Warning=null;
+                }
                 ExecuteLocked(mode,undo,cancel,produce);
             }
             finally { guard.ReleaseMutex(); }
@@ -105,12 +129,8 @@ internal sealed class Operations {
             string digest = Patch.Hash(next);
             Patch.RequireClosed();
             History.Initialize(Game,work);
-            using (var pending = new FileStream(History.Pending,FileMode.CreateNew,FileAccess.Write,FileShare.Read)) {
-                var marker = System.Text.Encoding.ASCII.GetBytes(id);
-                pending.Write(marker,0,marker.Length);
-                pending.Flush(true);
-            }
-            string markerDigest = Resources.Digest(History.Pending);
+            string markerDigest = History.Begin(id,digest,string.Join(",",target));
+            bool committed=false;
             try {
                 if (added != null) {
                     progress("保存并验证安装前备份…",0);
@@ -122,10 +142,17 @@ internal sealed class Operations {
                 }
                 cancel.ThrowIfCancellationRequested();
                 Apply(work,stage,scope,target,next,digest,markerDigest,ref keep);
+                committed=true;
             } finally {
                 if (!keep) {
-                    Resources.Match(History.Pending,markerDigest);
-                    File.Delete(History.Pending);
+                    try { History.ClearPending(markerDigest); }
+                    catch (Exception e) {
+                        if (!committed) {
+                            keep=true;
+                            throw new IOException("操作未完成，标记清理失败。请保留 "+work+" 和 "+History.Root+"。"+e.Message,e);
+                        }
+                        Warning="文件和撤销记录已更新。操作标记未清理，请重新检查，勿重复安装。"+History.Pending;
+                    }
                 }
             }
         } finally {

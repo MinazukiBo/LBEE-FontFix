@@ -2,3 +2,8 @@
 *.cs text eol=lf
 *.csv text eol=lf
 *.exe binary
+*.ico binary
+*.png binary
+*.xaml text eol=lf
+*.csproj text eol=lf
+WinUI/packages.lock.json text eol=lf

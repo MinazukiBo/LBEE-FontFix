@@ -59,6 +59,8 @@ internal static class Packages {
                     Extract(zip.GetEntry("voices/voices.bin"),Path.Combine(tools,"voices.bin"));
                 }
             }
+            // Only the ZIP created here, never a local installer or download cache.
+            if (!jack) File.Delete(archive);
         }
     }
 
@@ -81,8 +83,6 @@ internal static class Packages {
                                CancellationToken cancel,Action<string,int> progress) {
         if (mode != Mode.Jack && mode != Mode.Full) throw new InvalidOperationException();
         bool jack = mode == Mode.Jack;
-        if (new DriveInfo(Path.GetPathRoot(game)).AvailableFreeSpace < (jack ? 6L : 16L)*1024*1024*1024)
-            throw new IOException("游戏盘空间不足，请预留 "+(jack ? 6 : 16)+" GiB。");
         progress("获取并校验上游文件…",0);
         string package = Download.Ensure(mode,work,cancel,progress);
         cancel.ThrowIfCancellationRequested();
@@ -122,6 +122,14 @@ internal static class Packages {
                     Resources.Match(data,Voices);
                     Run(Path.Combine(tools,"LBEE_VoiceMerge4.exe"),
                         "--pak \""+voice+"\" --data \""+data+"\" --expect-count 41266",Merger,false);
+                }
+                // The merger leaves a second copy of the 4 GB voice file. It
+                // is safe to release only this validated, private stage backup.
+                Resources.Match(voice,Resources.Expected[Resources.Voice]);
+                string redundant=voice+".bak";
+                if (Resources.Exists(redundant)) {
+                    Resources.Match(redundant,Resources.BaseVoice);
+                    File.Delete(redundant);
                 }
             }
         } finally {

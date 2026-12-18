@@ -1,4 +1,4 @@
-"""Read-only checks for the annotated offset table and the v1.0.1 release."""
+"""Read-only checks for the annotated offset table, font and optional v1.0.1 release."""
 import argparse
 import csv
 from collections import Counter
@@ -42,15 +42,18 @@ def read_table():
     return rows
 
 
-def verify_release(rows):
-    exe = (ROOT / "LBEE-FontFix.exe").read_bytes()
-    require(sha256(exe).hexdigest() == RELEASE, "Not the published v1.0.1 EXE")
+def verify_table(rows):
     table = "Offset,Shift\n" + "".join(f"{pos},{v}\n" for pos, v, _, _ in rows)
     require(sha256(table.encode("ascii")).hexdigest() ==
             "c6ab24736af5c06044a106ca5b8ae6f9e725909fca8aad3af305757cc3c15866", "Offset/Shift changed")
-    require((ROOT / "offsets.csv").read_bytes() in exe, "Embedded table differs from offsets.csv")
     for doc in ("README.md", "README-AGENT.md"):
         require(RELEASE in (ROOT / doc).read_text("utf-8").lower(), f"Missing EXE digest in {doc}")
+
+
+def verify_release(path):
+    exe = path.read_bytes()
+    require(sha256(exe).hexdigest() == RELEASE, "Not the published v1.0.1 EXE")
+    require((ROOT / "offsets.csv").read_bytes() in exe, "Embedded table differs from offsets.csv")
 
 
 def verify_font(path, rows):
@@ -83,11 +86,18 @@ def verify_font(path, rows):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--font", type=Path, help="Optional local FONT.PAK, never modified")
+    parser.add_argument("--release", type=Path, help="Optional published v1.0.1 EXE, never executed")
     args = parser.parse_args()
     try:
         rows = read_table()
-        verify_release(rows)
-        print(f"OK: {len(rows)} offsets, {sum(SIZES.values())} adjusted glyphs, 1468 characters, release SHA-256")
+        verify_table(rows)
+        print(f"OK: {len(rows)} offsets, {sum(SIZES.values())} adjusted glyphs, 1468 characters, table SHA-256")
+        historical = ROOT / "LBEE-FontFix.exe"
+        if args.release or historical.is_file():
+            verify_release(args.release or historical)
+            print("OK: published v1.0.1 SHA-256 and embedded table")
+        else:
+            print("SKIP: historical EXE not included. Pass --release to check v1.0.1.")
         if args.font:
             verify_font(args.font, rows)
             print("OK: all glyph mappings, Y fields, apply and restore hashes (in memory)")

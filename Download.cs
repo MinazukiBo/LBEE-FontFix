@@ -1,95 +1,174 @@
 using System;
 using System.IO;
 using System.Net;
+using System.Net.Http;
+using System.Net.Http.Headers;
 using System.Threading;
 
 internal static class Download {
+    internal const int CheckingCache = -100;
     internal const string Jack = "LBEE_TranslationPatch.zip";
     internal const string JackHash = "AB3DF88EB98C3E03E72B4A567AB0D67B75B8A9E6517F34767DB89611360761D0";
     const string JackUrl = "https://github.com/Jack-Myth/LBEE_TranslationPatch/releases/download/2026.10.1/" + Jack;
 
-    // Never append to a user-supplied file. Resume from a private copy of the
-    // prefix and only publish a new cache entry when the name is unoccupied.
+    internal static long RequiredBytes(Mode mode, bool local) {
+        // Includes staging, the temporary voice backup, retained history and
+        // headroom. A resumed download also needs room for the entire package.
+        return (mode==Mode.Jack ? 6L : local ? 16L : 18L) * 1073741824L;
+    }
+    // This is a free-space check on a volume that already contains the game.
+    // Always show the package size separately, and only the applicable threshold.
+    internal static string SpaceInfo(Mode mode, bool local) {
+        if (mode!=Mode.Jack && mode!=Mode.Full) throw new ArgumentOutOfRangeException("mode");
+        string size=mode==Mode.Jack ? "33 MB" : "1.03 GB";
+        string source=local ? "使用本地安装包" : "在线安装";
+        string work=mode==Mode.Jack ? "复制部分游戏本体文件并保留备份" :
+            "复制部分游戏本体文件、合并语音并保留备份";
+        return "补丁约 "+size+"（"+source+"）。\n安装时会"+work+"。\n请在游戏所在盘另留至少 "+
+            (RequiredBytes(mode,local)/1073741824L)+" GiB 可用空间。";
+    }
+    internal static void RequireSpace(Mode mode, bool local, long available) {
+        long needed=RequiredBytes(mode,local);
+        if (available < needed) throw new IOException("游戏所在盘空间不足。"+SpaceInfo(mode,local).Replace("\n"," "));
+    }
+
+    internal sealed class Cancelled : OperationCanceledException {
+        internal Cancelled(string message,Exception cause,CancellationToken token)
+            : base("已取消下载。"+message,cause,token) { }
+    }
+
+    static string PackagePath(Mode mode) {
+        if (mode!=Mode.Jack && mode!=Mode.Full) throw new ArgumentOutOfRangeException("mode");
+        string folder = AppDomain.CurrentDomain.BaseDirectory;
+#if NET5_0_OR_GREATER
+        // Single-file builds extract the runtime into a per-build temp directory.
+        // Packages and resumable downloads belong beside the file the player ran.
+        string host = Environment.ProcessPath;
+        if (host!=null && !String.Equals(Path.GetFileName(host),"dotnet.exe",StringComparison.OrdinalIgnoreCase))
+            folder = Path.GetDirectoryName(host);
+#endif
+        return Path.Combine(folder,mode==Mode.Jack ? Jack : Patch.Setup);
+    }
+
+    internal static bool HasLocalPackage(Mode mode) {
+        return Resources.Exists(PackagePath(mode));
+    }
+
     internal static string Ensure(Mode mode,string work,CancellationToken token,Action<string,int> progress) {
         bool jack = mode == Mode.Jack;
-        string file = jack ? Jack : Patch.Setup;
-        string local = Path.Combine(AppDomain.CurrentDomain.BaseDirectory,file);
-        string partial = local+".lbee.part";
-        if (Resources.Exists(local)) return local;
-        string fresh = Path.Combine(work,file);
-        if (Resources.Exists(partial)) File.Copy(partial,fresh,false);
-        try {
-            // Negative progress marks the cancellable download phase.
-            Transfer(new Uri(jack ? JackUrl : Patch.Url),fresh,jack ? 33278187L : 1029782278L,token,
-                     (text,percent) => progress(text,-Math.Max(1,percent)));
-            token.ThrowIfCancellationRequested();
-        } catch {
+        string local = PackagePath(mode);
+        bool supplied=Resources.Exists(local);
+        RequireSpace(mode,supplied,new DriveInfo(Path.GetPathRoot(work)).AvailableFreeSpace);
+        if (supplied) return local;
+        return Fetch(new Uri(jack ? JackUrl : Patch.Url),local,work,jack ? 33278187L : 1029782278L,
+                     jack ? JackHash : Patch.SetupHash,token,progress);
+    }
+
+    // Both routes use this path. Only the private staging file is open for writing
+    // during a transfer. Packages.Unpack independently checks the pin under lock.
+    internal static string Fetch(Uri uri,string local,string work,long size,string hash,
+                                 CancellationToken token,Action<string,int> progress) {
+        string fresh=Path.Combine(work,Path.GetFileName(local));
+        var cache=new ResumeCache(local,size,hash);
+        Resources.Match(fresh,"-");
+        using (var stage=new FileStream(fresh,FileMode.CreateNew,FileAccess.ReadWrite,FileShare.Read)) {
+            progress("正在检查下载进度…",CheckingCache);
             try {
-                if (Resources.Exists(fresh) && !Resources.Exists(partial)) File.Copy(fresh,partial,false);
-            } catch (IOException) { }
-              catch (UnauthorizedAccessException) { }
-            throw;
+                token.ThrowIfCancellationRequested();
+                cache.Restore(stage,token);
+            } catch (OperationCanceledException e) {
+                throw new Cancelled("已有进度未改动。",e,token);
+            }
+            try {
+                // Negative progress keeps cancellation available, including the connection phase.
+                string status=stage.Length==0 ? "正在连接下载源…" : stage.Length==size ?
+                    "已找到完整缓存，正在核对…" : "正在续传，已保存 "+ResumeCache.Position(stage.Length);
+                progress(status,-Math.Max(1,(int)(stage.Length*99/size)));
+                Transfer(uri,stage,size,token,(text,percent) => progress(text,-Math.Max(1,percent)));
+                token.ThrowIfCancellationRequested();
+                progress("正在核对下载文件的 SHA-256…",0);
+                cache.Verify(stage,token);
+                token.ThrowIfCancellationRequested();
+            } catch (Exception e) {
+                // Protocol errors and a bad final digest must never become new progress.
+                if (e is InvalidDataException ||
+                    !(e is OperationCanceledException || e is HttpRequestException || e is IOException)) throw;
+                progress("正在保存下载进度…",0);
+                string result=cache.Interrupted(stage);
+                if (e is OperationCanceledException) throw new Cancelled(result,e,token);
+                throw new IOException("下载中断。"+result+" "+e.Message,e);
+            }
         }
+        if (!cache.Finish()) progress("安装包校验通过。续传记录已变化或正被占用，已保留。",0);
         return fresh;
     }
 
-    internal static void Transfer(Uri uri, string file, long size, CancellationToken token, Action<string,int> progress) {
-        ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
+    static void Transfer(Uri uri,FileStream output,long size,CancellationToken token,Action<string,int> progress) {
+        const int idleTimeout = 30000;
         token.ThrowIfCancellationRequested();
-        if (File.Exists(file) && (File.GetAttributes(file) & FileAttributes.ReparsePoint) != 0)
-            throw new IOException("下载缓存是链接，请选择其他目录。");
-        using (var output = new FileStream(file, FileMode.OpenOrCreate, FileAccess.Write, FileShare.Read)) {
-            long start = output.Length;
-            if (start == size) return;
-            if (start > size) throw new IOException("下载缓存长度异常。请移开 " + file);
-            var request = (HttpWebRequest)WebRequest.Create(uri);
-            request.UserAgent = "LBEE-FontFix";
-            request.Timeout = 30000;
-            request.ReadWriteTimeout = 30000;
-            request.AutomaticDecompression = DecompressionMethods.None;
-            if (start > 0) request.AddRange(start);
-            using (token.Register(request.Abort)) {
-                try {
-                    using (var response = (HttpWebResponse)request.GetResponse()) {
-                        if (uri.Scheme == "https" && response.ResponseUri.Scheme != "https")
-                            throw new InvalidDataException("下载重定向异常。");
-                        bool whole = response.StatusCode == HttpStatusCode.OK;
-                        string range = "bytes " + start + "-" + (size-1) + "/" + size;
-                        if (!whole && (response.StatusCode != HttpStatusCode.PartialContent ||
-                            response.Headers["Content-Range"] != range))
-                            throw new InvalidDataException("服务器返回错误的续传位置。");
-                        long expected = whole ? size : size - start;
-                        if (response.ContentLength != -1 && response.ContentLength != expected)
-                            throw new InvalidDataException("下载长度异常。");
-                        token.ThrowIfCancellationRequested();
-                        // For HTTP 200, consume the prefix again without appending it.
-                        // For HTTP 206, Content-Range must match the exact suffix above.
-                        // Only the package's final SHA-256 check accepts the combined bytes.
-                        output.Position = start;
-                        long offset = whole ? 0 : start;
-                        var buffer = new byte[131072];
-                        long last = -1048576;
-                        using (var stream = response.GetResponseStream()) {
-                            int n;
-                            while ((n = stream.Read(buffer,0,buffer.Length)) > 0) {
-                                token.ThrowIfCancellationRequested();
-                                if (offset + n > size) throw new InvalidDataException("安装器长度异常。");
-                                int skip = (int)Math.Max(0,Math.Min(n,start-offset));
-                                output.Write(buffer,skip,n-skip);
-                                offset += n;
-                                if (offset-last >= 1048576 || offset == size) {
-                                    last = offset;
-                                    string label = offset < start ? "服务器不支持续传，重新接收" : "下载上游文件";
-                                    progress(label + "  ·  " + offset/1048576 + " / " + size/1048576 + " MiB", (int)(offset*99/size));
-                                }
+        long start=output.Length;
+        if (start==size) return;
+        if (start>size) throw new InvalidDataException("下载缓存长度异常。");
+        using (var handler=new HttpClientHandler { AutomaticDecompression=DecompressionMethods.None, UseProxy=!uri.IsLoopback })
+        using (var client=new HttpClient(handler) { Timeout=Timeout.InfiniteTimeSpan })
+        using (var request=new HttpRequestMessage(HttpMethod.Get,uri))
+        using (var deadline=CancellationTokenSource.CreateLinkedTokenSource(token)) {
+            request.Headers.UserAgent.ParseAdd("LBEE-FontFix");
+            if (start>0) request.Headers.Range=new RangeHeaderValue(start,null);
+            try {
+                // Limit idle time, not the total time needed to transfer the whole archive.
+                deadline.CancelAfter(idleTimeout);
+                using (var response=client.SendAsync(request,HttpCompletionOption.ResponseHeadersRead,
+                                                      deadline.Token).GetAwaiter().GetResult()) {
+                    if (uri.Scheme=="https" && response.RequestMessage.RequestUri.Scheme!="https")
+                        throw new InvalidDataException("下载重定向异常。");
+                    if (!response.IsSuccessStatusCode)
+                        throw new IOException("下载服务器返回 HTTP "+(int)response.StatusCode+"。");
+                    bool whole=response.StatusCode==HttpStatusCode.OK;
+                    var headers=response.Content.Headers;
+                    var range=headers.ContentRange;
+                    if (!whole && (response.StatusCode!=HttpStatusCode.PartialContent ||
+                        range==null || !String.Equals(range.Unit,"bytes",StringComparison.OrdinalIgnoreCase) ||
+                        range.From!=start || range.To!=size-1 || range.Length!=size))
+                        throw new InvalidDataException("服务器返回错误的续传位置。");
+                    if (headers.ContentLength.HasValue && headers.ContentLength.Value!=(whole ? size : size-start))
+                        throw new InvalidDataException("下载长度异常。");
+                    token.ThrowIfCancellationRequested();
+
+                    // A 200 in response to a range request replaces only the private
+                    // scratch copy. The last valid checkpoint is still on disk.
+                    if (whole) output.SetLength(0);
+                    long offset=whole ? 0 : start;
+                    output.Position=offset;
+                    var buffer=new byte[131072];
+                    long last=-1048576;
+                    using (var stream=response.Content.ReadAsStreamAsync().GetAwaiter().GetResult())
+                    using (deadline.Token.Register(stream.Dispose)) {
+                        while (true) {
+                            deadline.CancelAfter(idleTimeout);
+                            int n=stream.ReadAsync(buffer,0,buffer.Length,deadline.Token).GetAwaiter().GetResult();
+                            deadline.Token.ThrowIfCancellationRequested();
+                            if (n==0) break;
+                            if (offset+n>size) throw new InvalidDataException("下载长度异常，已停止接收。");
+                            output.Write(buffer,0,n);
+                            offset+=n;
+                            if (offset-last>=1048576 || offset==size) {
+                                last=offset;
+                                string label=whole && start>0 ? "服务器未接受续传，正在重新下载" :
+                                    start>0 ? "正在续传" : "正在下载";
+                                progress(String.Format(System.Globalization.CultureInfo.InvariantCulture,
+                                    "{0}   {1:N1} / {2:N1} MB",label,offset/1000000d,size/1000000d),
+                                    (int)(offset*99/size));
                             }
                         }
-                        if (offset != size) throw new IOException("连接提前中断，请重试。");
                     }
-                } catch (Exception) {
-                    token.ThrowIfCancellationRequested();
-                    throw;
+                    if (offset!=size) throw new IOException("连接提前中断，请重试。");
                 }
+            } catch (Exception e) {
+                token.ThrowIfCancellationRequested();
+                if (deadline.IsCancellationRequested)
+                    throw new IOException("连接超过 30 秒未响应。",e);
+                throw;
             }
         }
     }

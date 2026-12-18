@@ -1,10 +1,10 @@
 *.exe
-!/LBEE-FontFix.exe
 *.dll
 *.PAK
 *.bak
 *.tmp
 *.part
+*.lbee.resume
 *.invalid
 *.log
 *.zip
@@ -16,3 +16,4 @@ LBEE_ZH_H_backup/
 __pycache__/
 bin/
 obj/
+publish/

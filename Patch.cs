@@ -21,7 +21,7 @@ internal static class Patch {
 
     internal static string Hash(string file) {
         using (var input = new FileStream(file,FileMode.Open,FileAccess.Read,FileShare.Read,1048576,FileOptions.SequentialScan))
-        using (var sha = new SHA256CryptoServiceProvider())
+        using (var sha = SHA256.Create())
             return BitConverter.ToString(sha.ComputeHash(input)).Replace("-", "");
     }
 
