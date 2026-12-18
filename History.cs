@@ -38,17 +38,17 @@ internal sealed class History {
     internal Layer Top { get { return Items.LastOrDefault(); } }
     readonly byte[] entropy;
     readonly string header = "LBEE1|" + string.Join(",",Resources.Keys);
-    string initial;
+    internal string Initial { get; private set; }
     internal History(string game) {
         Root = Path.Combine(game,".lbee-history");
         Index = Path.Combine(Root,"stack.dat");
         Pending = Path.Combine(Root,"pending");
         entropy = Encoding.UTF8.GetBytes(Path.GetFullPath(game).TrimEnd('\\','/').ToUpperInvariant());
-        if (!Resources.Exists(Root)) { initial = "-"; return; }
+        if (!Resources.Exists(Root)) { Initial = "-"; return; }
         if (Resources.Exists(Pending))
             throw new IOException("上次操作未完成，请保留备份和暂存目录并人工核对：" + Pending);
-        initial = Resources.Digest(Index);
-        if (initial == "-" || new FileInfo(Index).Length > 1048576)
+        Initial = Resources.Digest(Index);
+        if (Initial == "-" || new FileInfo(Index).Length > 1048576)
             throw new IOException("撤销清单缺失或异常，请保留 " + Root);
         foreach (string line in Read(Index).Skip(1)) {
             var item = Layer.Parse(line);
@@ -70,6 +70,7 @@ internal sealed class History {
     internal void Prepare(string path) {
         string text = string.Join("\n", new[]{header}.Concat(Items.Select(i => i.Encode())));
         var data = ProtectedData.Protect(Encoding.UTF8.GetBytes(text),entropy,DataProtectionScope.CurrentUser);
+        if (data.Length > 1048576) throw new IOException("撤销清单过大，已停止。");
         using (var file = new FileStream(path,FileMode.CreateNew,FileAccess.Write)) {
             file.Write(data,0,data.Length);
             file.Flush(true);
@@ -77,19 +78,14 @@ internal sealed class History {
         if (string.Join("\n",Read(path)) != text) throw new IOException("清单写入校验失败。");
     }
     internal void Initialize(string game,string work) {
-        Resources.Match(Index,initial);
-        if (initial != "-") return;
+        Resources.Match(Index,Initial);
+        if (Initial != "-") return;
         var empty = new History(game);
         string temp = Path.Combine(work,"empty");
         empty.Prepare(temp);
         Operations.NewFolder(game,".lbee-history");
         File.Move(temp,Index);
-        initial = Patch.Hash(Index);
-    }
-    internal void Commit(string next, string digest) {
-        Resources.Match(Index,initial);
-        Resources.Match(next,digest);
-        File.Replace(next,Index,null);
+        Initial = Patch.Hash(Index);
     }
     internal string Folder(Layer layer) { return Path.Combine(Root,layer.Id); }
     internal bool CanUndo(Mode mode) {

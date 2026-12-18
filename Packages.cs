@@ -13,8 +13,8 @@ internal static class Packages {
 
     static void Extract(ZipArchiveEntry entry,string target) {
         if (entry == null) throw new InvalidDataException("安装包缺少 " + Path.GetFileName(target));
-        Directory.CreateDirectory(Path.GetDirectoryName(target));
         Resources.Match(target,"-");
+        Directory.CreateDirectory(Path.GetDirectoryName(target));
         using (var input = entry.Open())
         using (var output = new FileStream(target,FileMode.CreateNew,FileAccess.Write))
             input.CopyTo(output);
@@ -106,8 +106,10 @@ internal static class Packages {
                 Operations.Copy(Path.Combine(game,Resources.Exe),main,Resources.BaseExe);
                 string luck = Resources.At(tools,"Files/lucksystem.exe"), cz = Resources.At(tools,"Files/czutil.exe");
                 progress("请在 Jack-Myth 窗口按键并等待完成。若要求选择游戏目录，请取消。",0);
+                using (var stagedExe = File.OpenRead(main))
                 using (var a = File.OpenRead(luck))
                 using (var b = File.OpenRead(cz)) {
+                    Resources.Match(main,Resources.BaseExe);
                     Resources.Match(luck,Luck);
                     Resources.Match(cz,Cz);
                     Run(Path.Combine(tools,"LBEE_TranslationPatch.exe"),"--LBEE_EXE \""+main+"\"",Translator,true);

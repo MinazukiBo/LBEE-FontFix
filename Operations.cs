@@ -51,8 +51,8 @@ internal sealed class Operations {
     internal static void Copy(string from,string to,string digest) {
         Resources.Match(from,digest);
         if (digest=="-") return;
-        Directory.CreateDirectory(Path.GetDirectoryName(to));
         Resources.Match(to,"-");
+        Directory.CreateDirectory(Path.GetDirectoryName(to));
         File.Copy(from,to,false);
         Resources.Match(to,digest);
     }
@@ -121,7 +121,7 @@ internal sealed class Operations {
                     History.VerifyBackup(added);
                 }
                 cancel.ThrowIfCancellationRequested();
-                Apply(work,stage,scope,target,next,digest,ref keep);
+                Apply(work,stage,scope,target,next,digest,markerDigest,ref keep);
             } finally {
                 if (!keep) {
                     Resources.Match(History.Pending,markerDigest);
@@ -146,9 +146,34 @@ internal sealed class Operations {
         Directory.Delete(folder);
     }
 
-    void Apply(string work,string stage,string[] scope,string[] target,string next,string digest,ref bool keep) {
+    // ReplaceFile may report failure after the old file has already moved.
+    // Reconcile the paths on disk, including the failed operation. Never
+    // discard an unexpected version displaced by a race during rollback.
+    static void Recover(string current,string prior,string source,string before,string after) {
+        string live = Resources.Digest(current);
+        if (live == before && !Resources.Exists(prior)) return; // no change
+        if (before == "-") Resources.Match(source,"-"); // our move must have consumed its source
+        Resources.Match(prior,before);
+        string rejected = prior + ".reverted";
+        Resources.Match(rejected,"-");
+        if (live == "-" && before != "-") {
+            Resources.Match(source,after);
+            File.Move(prior,current);
+        } else {
+            Resources.Match(current,after);
+            if (before == "-") File.Move(current,rejected);
+            else File.Replace(prior,current,rejected);
+            Resources.Match(rejected,after);
+        }
+        Resources.Match(current,before);
+    }
+
+    void Apply(string work,string stage,string[] scope,string[] target,string next,string digest,
+               string markerDigest,ref bool keep) {
         var done = new Stack<string>();
         string old = NewFolder(work,"displaced");
+        string previous = Path.Combine(old,"stack.dat");
+        bool committing = false;
         try {
             foreach (string k in scope) {
                 string before = State.Hash[k], after = target[Array.IndexOf(Resources.Keys,k)];
@@ -161,30 +186,36 @@ internal sealed class Operations {
                 Resources.Match(source,after);
                 Resources.Match(prior,"-");
                 Resources.Match(current,before);
+                done.Push(k);
                 if (before == "-") File.Move(source,current);
                 else if (after == "-") File.Move(current,prior);
                 else File.Replace(source,current,prior);
-                done.Push(k);
                 Resources.Match(prior,before);
                 Resources.Match(current,after);
             }
             if (History.Top != null) History.VerifyBackup(History.Top);
             Resources.Inspect(Game,progress).RequireSame(string.Join(",",target));
             Patch.RequireClosed();
-            History.Commit(next,digest);
+            Resources.Match(History.Pending,markerDigest);
+            Resources.Match(previous,"-");
+            Resources.Match(next,digest);
+            Resources.Match(History.Index,History.Initial);
+            committing = true;
+            File.Replace(next,History.Index,previous);
+            Resources.Match(previous,History.Initial);
+            Resources.Match(History.Index,digest);
         } catch (Exception failure) {
             var failed = new List<string>();
+            if (committing) {
+                try { Recover(History.Index,previous,next,History.Initial,digest); }
+                catch { failed.Add("stack.dat"); }
+            }
             while (done.Count > 0) {
                 string k = done.Pop();
                 try {
                     string current = Resources.At(Game,k), prior = Path.Combine(old,Path.GetFileName(k));
                     string before = State.Hash[k], after = target[Array.IndexOf(Resources.Keys,k)];
-                    Resources.Match(prior,before);
-                    Resources.Match(current,after);
-                    if (before == "-") File.Move(current,Resources.At(stage,k));
-                    else if (after == "-") File.Move(prior,current);
-                    else File.Replace(prior,current,null);
-                    Resources.Match(current,before);
+                    Recover(current,prior,Resources.At(stage,k),before,after);
                 } catch { failed.Add(k); }
             }
             if (failed.Count > 0) {

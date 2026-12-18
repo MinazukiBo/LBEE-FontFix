@@ -59,7 +59,7 @@ internal static class Patch {
 
     // Only edit a staged copy. Undo always restores the actual saved bytes.
     internal static void Align(string file) {
-        string source = Patch.Hash(file);
+        string source = Resources.Digest(file);
         if (source != Before && !IsCompatibleVariant(source))
             throw new IOException("字库版本不匹配。");
         byte[] bytes = File.ReadAllBytes(file);
@@ -78,7 +78,14 @@ internal static class Patch {
             }
         }
         if (changes != 2934) throw new InvalidDataException("偏移表不完整。");
-        File.WriteAllBytes(file, bytes);
+        // Do not write through a link substituted for the staged input.
+        string output = file + ".aligned";
+        Resources.Match(output,"-");
+        using (var stream = new FileStream(output,FileMode.CreateNew,FileAccess.Write))
+            stream.Write(bytes,0,bytes.Length);
+        Resources.Match(output,After);
+        Resources.Match(file,source);
+        File.Replace(output,file,null);
         Resources.Match(file,After);
     }
 }

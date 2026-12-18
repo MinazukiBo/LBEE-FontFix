@@ -74,6 +74,22 @@ internal static class Packages {
     hook = "done.Push(k);"
     assert src["Operations.cs"].count(hook) == 1
     src["Operations.cs"] = src["Operations.cs"].replace(hook, hook + '''
+                if (before != "-" && after != "-" && Environment.GetEnvironmentVariable("LBEE_TEST_CHANGE") == "partial") {
+                    File.Move(current,prior);
+                    throw new IOException("injected partial replacement");
+                }
+''')
+    hook = "File.Replace(next,History.Index,previous);"
+    assert src["Operations.cs"].count(hook) == 1
+    src["Operations.cs"] = src["Operations.cs"].replace(hook, hook + '''
+            if (Environment.GetEnvironmentVariable("LBEE_TEST_CHANGE") == "commit")
+                throw new IOException("injected after index swap");
+            if (Environment.GetEnvironmentVariable("LBEE_TEST_CHANGE") == "index")
+                File.WriteAllText(History.Index,"changed after commit");
+''')
+    hook = "else File.Replace(source,current,prior);"
+    assert src["Operations.cs"].count(hook) == 1
+    src["Operations.cs"] = src["Operations.cs"].replace(hook, hook + '''
                 if (done.Count == 1 && Environment.GetEnvironmentVariable("LBEE_TEST_CHANGE") == "displaced") {
                     File.WriteAllText(current,"changed after swap");
                     throw new IOException("foreign update");
@@ -114,6 +130,10 @@ def run(tmp):
         result = subprocess.run([*platform, str(tmp / "fixture.exe"), *args.split(), "--game", str(g)],
                                 capture_output=True, cwd=tmp, env=env, timeout=60)
         assert result.returncode == code, (args, result.returncode, result.stdout.decode(), result.stderr.decode())
+        if change == "partial":
+            assert b"injected partial replacement" in result.stdout
+        if change == "commit":
+            assert b"injected after index swap" in result.stdout
         if fail:
             assert b"injected after swap" in result.stdout
         if readonly:
@@ -131,11 +151,18 @@ def run(tmp):
     call(g, "--deploy", 20, readonly=True)
     call(g, "--deploy --mode font", 21, readonly=True)
     call(g, "--deploy --mode junk", 20, readonly=True)
+    call(g, "--deploy --mode jack --mode full", 20, readonly=True)
+    call(g, "--check --mode jack", 20, readonly=True)
+    call(g, "--undo", 20, readonly=True)
     call(g, "--undo --mode jack", 21, readonly=True)
     for route, output in (("jack", jack), ("full", full)):
         call(g, "--deploy --mode " + route)
         assert_state(g, {**output, FONT: fixed})
         call(g, "--check", readonly=True)
+        call(g, "--deploy --mode jack", 21, readonly=True)
+        call(g, "--deploy --mode font", 21, readonly=True)
+        if route == "full":
+            call(g, "--deploy --mode full", 21, readonly=True)
         call(g, "--undo --mode " + route)
         assert_state(g, stock)
         print("OK: Steam ->", route, "-> Steam, new DLL removed")
@@ -175,6 +202,32 @@ def run(tmp):
         call(g, "--undo --mode "+route)
         assert_state(g, data)
         print("OK: rollback and retry for apply and undo",route)
+    for fault in ("partial", "commit"):
+        g = game(fault, stock)
+        call(g, "--deploy --mode jack", 24, change=fault)
+        assert_state(g, stock)
+        call(g, "--check", 11, readonly=True)
+        call(g, "--deploy --mode jack")
+        index = g / ".lbee-history/stack.dat"
+        installed = index.read_bytes()
+        call(g, "--undo --mode jack", 24, change=fault)
+        assert_state(g, {**jack, FONT:fixed})
+        assert index.read_bytes() == installed
+        call(g, "--undo --mode font", 24, change=fault)
+        assert_state(g, {**jack, FONT:fixed})
+        assert index.read_bytes() == installed
+        call(g, "--undo --mode font")
+        assert_state(g, jack)
+        call(g, "--undo --mode jack")
+        assert_state(g, stock)
+        print("OK: recover files and index on apply, undo and bundled font undo:", fault)
+    g = game("index conflict", stock)
+    call(g, "--deploy --mode full", 24, change="index")
+    assert_state(g, stock)
+    assert (g / ".lbee-history/stack.dat").read_bytes() == b"changed after commit"
+    assert (g / ".lbee-history/pending").exists()
+    assert list(g.glob(".lbee-stage-*/displaced/stack.dat"))
+    call(g, "--check", 21, readonly=True)
     g = game("mid-operation",stock)
     call(g,"--deploy --mode jack",24,change="stage",readonly=True)
     call(g,"--deploy --mode full",24,change="game")
@@ -220,6 +273,14 @@ def run(tmp):
         g = game("links", stock)
         (g / DLL).symlink_to(g / "savedata/user.sav")
         call(g,"--deploy --mode jack",21,readonly=True)
+        g = game("linked backup", jack)
+        call(g, "--deploy --mode font")
+        backup = next((g / ".lbee-history").glob("*/files/FONT.PAK"))
+        real = backup.with_name("original")
+        backup.rename(real)
+        backup.symlink_to(real)
+        call(g, "--check", 21, readonly=True)
+        call(g, "--undo --mode font", 24, readonly=True)
     print("OK: unknown resources, prior backups, later changes, corrupt backups/index, interruption")
 
 

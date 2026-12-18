@@ -113,7 +113,11 @@ internal sealed class FontFix : Form {
         string game=path.Text;
         try {
             if (!Patch.Valid(game)) throw new IOException("请选择包含 LITBUS_WIN32.exe 的 Steam 游戏目录。");
-            current=await Task.Run(()=>new Operations(game,Report));
+            current=await Task.Run(delegate {
+                var op=new Operations(game,Report);
+                if (op.History.Top!=null) op.History.VerifyBackup(op.History.Top);
+                return op;
+            });
             if (current.State.Kind!=Kind.Steam) routes.SelectedIndex=2;
         } catch (Exception ex) { state.Text=ex.Message; }
         finally { busy=false; UpdateActions(); }
