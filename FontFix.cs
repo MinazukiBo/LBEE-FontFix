@@ -68,7 +68,7 @@ internal sealed class FontFix : Form {
             await Run(false);
         };
         undo.Click += async delegate {
-            if (MessageBox.Show(this, "恢复修正前的中文字库？汉化、补全和存档都会保留。", Text, MessageBoxButtons.YesNo) == DialogResult.Yes)
+            if (MessageBox.Show(this, "仅将字库恢复到汉化原版？\r\n汉化和补全会保留，存档不变。", Text, MessageBoxButtons.YesNo) == DialogResult.Yes)
                 await Run(true);
         };
         FormClosing += (s,e) => {
@@ -103,17 +103,17 @@ internal sealed class FontFix : Form {
         ready = result == Resources.State.Ready;
         undo.Enabled = ready || result == Resources.State.CustomFont;
         if (ready) {
-            apply.Text = "完成";
-            Progress("已就绪。游戏主程序、v1.7.6 资源和字库校验通过。\r\n无需重复安装，可以直接打开游戏。",100);
+            apply.Text = "关闭";
+            Progress("主程序、v1.7.6 补全和修正后的字库校验通过，无需重装。\r\n未测试游戏启动、模组或存档兼容性。首次安装补全后请开新档。",100);
         } else if (result == Resources.State.NeedsFont || result == Resources.State.CustomFont) {
-            apply.Text = "安装字库修正";
-            Progress("v1.7.6 资源校验通过。只需修正字库，将自动备份原文件。",0);
+            apply.Text = "仅修正字库";
+            Progress("v1.7.6 补全校验通过。修正前会自动备份当前字库。\r\n仅修正字库无需开新档。",0);
         } else {
             bool resume = !File.Exists(Download.Setup) && File.Exists(Download.Cache) && new FileInfo(Download.Cache).Length > 0;
-            apply.Text = resume ? "继续下载" : "一键安装";
+            apply.Text = resume ? "继续下载补全" : "安装补全并修正字库";
             string msg = File.Exists(Download.Setup) ? "将校验本地 v1.7.6 安装器。" :
                 resume ? "检测到下载进度，可继续下载 v1.7.6。" : "将从原作者的 GitHub 获取约 1.03 GB 的安装器。";
-            Progress(msg + "请先备份存档。\r\n在原向导里选择同一目录，完成后先别启动游戏。请开新档游玩。",0);
+            Progress(msg + "\r\n首次安装补全前请备份存档，安装后请开新档。\r\n在原向导中选择同一目录，完成后先别启动游戏。",0);
         }
         apply.Enabled = true;
     }
@@ -164,7 +164,7 @@ internal sealed class FontFix : Form {
                     throw new IOException("游戏文件已改变，请重新检查。");
                 apply.Text = "等待原向导";
                 Patch.RequireClosed();
-                Progress("请完成原安装向导并关闭它，随后会自动检查并修正字库。",0);
+                Progress("请在补全向导中选择同一游戏目录，按提示处理存档。\r\n完成后关闭向导，等待字库修正结束再启动游戏。",0);
                 using (var p = Process.Start(new ProcessStartInfo(Download.Setup) {UseShellExecute = true,WorkingDirectory = Path.GetDirectoryName(Download.Setup)})) {
                     if (p == null) throw new IOException("无法打开原安装器。");
                     await Task.Run(() => p.WaitForExit());
@@ -178,7 +178,7 @@ internal sealed class FontFix : Form {
             Progress("正在校验字库并备份…",95);
             var backup = await Task.Run(() => Patch.Fix(Path.Combine(game,Resources.Font),restore));
             Present(restore ? Resources.State.NeedsFont : Resources.State.Ready);
-            if (backup != "") MessageBox.Show(this,(restore ? "已撤销字库修正。" : "中文字库已对齐。") + "\r\n备份保存在\r\n" + backup,Text);
+            if (backup != "") MessageBox.Show(this,(restore ? "已恢复汉化原版字库，汉化和补全已保留。" : "字库修正已写入并通过校验。") + "\r\n字库备份保存在\r\n" + backup,Text);
         } catch(Exception ex) { Failed(ex); }
         finally {
             busy = false;
