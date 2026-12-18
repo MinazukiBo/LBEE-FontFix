@@ -2,7 +2,9 @@
 
 这个工具可直接为 Windows Steam 版安装 Jack-Myth 简体中文汉化，修正中文对白里汉字上下不齐的问题，也可选补全包汉化或只修正已有汉化的排版。
 
-**以下是 1.1.0 预览版源码的功能，需[自行构建](#从源码构建)。** 三条路线已用模拟文件做隔离测试，尚未在 Windows 实机完成安装和游戏验证。
+**[下载 1.1.0 预览版 1（LBEE-FontFix-Preview.exe）](https://github.com/MinazukiBo/LBEE-FontFix/releases/download/v1.1.0-preview.1/LBEE-FontFix-Preview.exe)** · [预发布说明](https://github.com/MinazukiBo/LBEE-FontFix/releases/tag/v1.1.0-preview.1) · [自行构建](#从源码构建)
+
+以下三条路线已在 Windows 上用模拟文件做隔离测试，尚未用真实游戏验证。预览版未签名，建议先备份存档，再用独立的游戏副本测试。
 
 仓库中的 `LBEE-FontFix.exe` 和 [Releases 里的 v1.0.1](https://github.com/MinazukiBo/LBEE-FontFix/releases/tag/v1.0.1) 仍是旧版。旧版只有在已装且通过校验的 v1.7.6 补全上才能直接修字库，仅有独立汉化时会进入补全安装流程，撤销也只恢复字库。[旧版操作说明](https://github.com/MinazukiBo/LBEE-FontFix/blob/v1.0.1/README.md)
 
@@ -16,7 +18,7 @@
 
 ## 怎么选、怎么用
 
-1. 退出游戏，打开自己构建的 `LBEE-FontFix-Preview.exe`。核对自动识别的目录，或点“浏览”选择含 `LITBUS_WIN32.exe` 和 `files` 的游戏根目录。打开和重新检查都只读。
+1. 退出游戏，打开下载或自行构建的 `LBEE-FontFix-Preview.exe`。核对自动识别的目录，或点“浏览”选择含 `LITBUS_WIN32.exe` 和 `files` 的游戏根目录。打开和重新检查都只读。
 2. 在下拉框中选择路线，核对当前状态和按钮。未经汉化的原版不能直接修排版。遇到未知版本或混装资源时请先核对文件。若有 `files` 下的 `LBEE_ZH_H_backup`、`VOICE0.PAK.bak` 或 `template`，两条安装路线都会停止，请保留并核对这些文件。仅排版仍可用于通过校验的汉化。
 3. 确认操作后等待校验和写入结束。**独立汉化**会弹出 Jack-Myth 原程序，请阅读说明、按键并关闭完成提示。程序收到的是暂存副本路径，若意外要求手选游戏目录请取消，不要选真实目录。进游戏后选择英文显示中文。**补全包**只提取必要文件，并在副本上运行语音合并工具，不启动会处理旧存档的补全向导。
 4. 完成后重新检查。校验通过表示已知文件符合预期。游戏启动、显示效果和存档兼容性仍需在 Windows 实机确认。命令行操作见 [Agent 检查、安装与撤销](README-AGENT.md)。
@@ -55,6 +57,7 @@
 
 | 校验对象 | SHA-256 |
 | --- | --- |
+| LBEE-FontFix-Preview.exe v1.1.0-preview.1 | `7e237384bf33bafadc13223cb4865daf793ed42cd4bc7ba9bfb7b5adb3b94c88` |
 | LBEE-FontFix.exe v1.0.1 | `96E368050311F43A0D34A14DFBC47E0B9D7E27726CAFA0243C344E5F3DA26ED5` |
 | Jack-Myth 2026.10.1 Steam ZIP | `AB3DF88EB98C3E03E72B4A567AB0D67B75B8A9E6517F34767DB89611360761D0` |
 | 原作者 v1.7.6 安装器 | `570064BA249594A96495995AD65F0F6D08BEA40348B4B06F920EC1082E5AC4C6` |
