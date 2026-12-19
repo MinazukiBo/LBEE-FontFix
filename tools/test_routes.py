@@ -83,6 +83,15 @@ internal static class Packages {
                     throw new IOException("injected marker contention");
                 File.Delete(Pending); return;
             }""")
+    for file, hook, fault in (
+        ("History.cs", "file.Write(marker,0,marker.Length);", "marker-write"),
+        ("Operations.cs", "RemoveStage(work);", "cleanup"),
+        ("Operations.cs", "History.VerifyBackup(added,folder);", "backup-write"),
+    ):
+        assert src[file].count(hook) == 1
+        src[file] = src[file].replace(hook, (
+            f'if (Environment.GetEnvironmentVariable("LBEE_TEST_CHANGE")=="{fault}") '
+            f'throw new IOException("injected {fault}"); ' + hook))
     hook = "if (args.Length == 0) return Usage();"
     assert src["Agent.cs"].count(hook) == 1
     src["Agent.cs"] = src["Agent.cs"].replace(hook, """
@@ -330,6 +339,62 @@ def run(tmp):
     call(g,"--undo --mode jack")
     assert_state(g,stock)
     print("OK: previous backup blocks whole-layer undo before writes, bundled font still works")
+
+    def layers(g):
+        return [d for d in (g / ".lbee-history").iterdir() if d.is_dir()]
+
+    g = game("retirement", stock)
+    for _ in range(2):
+        call(g, "--deploy --mode full")
+        folder, = layers(g)
+        assert (folder / "files/VOICE0.PAK").is_file()
+        call(g, "--undo --mode full")
+        assert not layers(g)
+        assert_state(g, stock)
+        call(g, "--deploy --mode full", 24, fail=2)
+        assert not layers(g)
+        assert_state(g, stock)
+    for fault in ("marker-write", "backup-write"):
+        assert "injected "+fault in call(g, "--deploy --mode full", 24, change=fault)
+        assert not layers(g) and not list(g.glob(".lbee-stage-*"))
+        assert not (g / ".lbee-history/pending").exists()
+        call(g, "--check", 11, readonly=True)
+    call(g, "--deploy --mode jack")
+    bottom, = layers(g)
+    call(g, "--deploy --mode full")
+    upper, = set(layers(g)) - {bottom}
+    call(g, "--undo --mode font")
+    assert not (upper / "bundled.font").exists()
+    assert (bottom / "bundled.font").is_file()
+    call(g, "--undo --mode full", 24, fail=1)
+    assert set(layers(g)) == {upper, bottom}
+    call(g, "--undo --mode full")
+    assert layers(g) == [bottom]
+    g = g.rename(tmp / "active moved")
+    call(g, "--check", 21, readonly=True)
+    g = g.rename(tmp / "retirement")
+    call(g, "--undo --mode jack")
+    assert not layers(g)
+    g = g.rename(tmp / "empty moved")
+    call(g, "--check", 11, readonly=True)
+    call(g, "--deploy --mode full")
+    keep = layers(g)[0] / "files/foreign.txt"
+    keep.write_bytes(b"keep")
+    log = call(g, "--undo --mode full")
+    assert "WARNING " in log and str(keep.parent.parent) in log and keep.read_bytes() == b"keep"
+    assert not (keep.parent / "VOICE0.PAK").exists()
+    call(g, "--check", 11, readonly=True)
+    print("OK: backup retirement, atomic marker, active/empty relocation and foreign files")
+
+    for fail in (0, 2):
+        g = game("cleanup"+str(fail), stock)
+        log = call(g, "--deploy --mode full", 24 if fail else 0, fail=fail, change="cleanup")
+        stage, = g.glob(".lbee-stage-*")
+        assert "WARNING " in log and str(stage) in log and "injected cleanup" in log
+        assert_state(g, stock if fail else {**full, FONT:fixed})
+        call(g, "--check", 11 if fail else 0, readonly=True)
+    assert layers(tmp / "index conflict") and layers(tmp / "conflict during rollback")
+    print("OK: stage warnings on success and failure, uncertain rollback keeps backups")
 
     g = game("busy marker",jack)
     marker = g / ".lbee-history/pending"

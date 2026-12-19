@@ -190,7 +190,7 @@ if __name__ == "__main__":
     if not __debug__:
         raise SystemExit("Assertions must be enabled.")
     if len(sys.argv) != 2 or Path(sys.argv[1]).suffix.lower() != ".dll":
-        raise SystemExit("Pass the trusted, uncompressed LBEE-FontFix-v1.1.2.dll from the build directory.")
+        raise SystemExit("Pass the trusted, uncompressed LBEE-FontFix-v1.1.3.dll from the build directory.")
     exe = Path(sys.argv[1]).resolve(strict=True)
     with tempfile.TemporaryDirectory(prefix="LBEE download ") as d, \
             http.server.ThreadingHTTPServer(("127.0.0.1", 0), Server) as server:

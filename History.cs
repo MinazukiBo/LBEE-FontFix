@@ -62,16 +62,22 @@ internal sealed class History {
     // committed index AND resource snapshot can make a stale marker harmless.
     // This includes the last undo, where the resulting stack is empty.
     byte[] MarkerEntropy { get { return entropy.Concat(Encoding.ASCII.GetBytes("|pending2")).ToArray(); } }
-    internal string Begin(string id, string nextHash, string target) {
+    internal string Begin(string work, string id, string nextHash, string target) {
         byte[] marker = ProtectedData.Protect(Encoding.UTF8.GetBytes(id+"|"+nextHash+"|"+target),
                                             MarkerEntropy,DataProtectionScope.CurrentUser);
-        using (var file = new FileStream(Pending,FileMode.CreateNew,FileAccess.Write,FileShare.Read)) {
+        // Publish only a complete, durable receipt. A failed write stays in the private stage.
+        string temp = Path.Combine(work,"pending.next");
+        Resources.Match(temp,"-");
+        using (var file = new FileStream(temp,FileMode.CreateNew,FileAccess.Write,FileShare.None)) {
             file.Write(marker,0,marker.Length);
             file.Flush(true);
         }
         string digest;
         using (var sha = SHA256.Create())
             digest = BitConverter.ToString(sha.ComputeHash(marker)).Replace("-","");
+        Resources.Match(temp,digest);
+        Resources.Match(Pending,"-");
+        File.Move(temp,Pending);
         Resources.Match(Pending,digest);
         return digest;
     }
@@ -100,9 +106,17 @@ internal sealed class History {
             }
         }
     }
+    // Empty stacks authorize nothing. Only the exact header may use the portable
+    // user-bound format. All live layers and all pending receipts stay path-bound.
+    static readonly byte[] EmptyEntropy = Encoding.ASCII.GetBytes("LBEE1|empty-only");
     string[] Read(string path) {
         try {
-            var data = ProtectedData.Unprotect(File.ReadAllBytes(path),entropy,DataProtectionScope.CurrentUser);
+            byte[] raw = File.ReadAllBytes(path), data;
+            try { data = ProtectedData.Unprotect(raw,entropy,DataProtectionScope.CurrentUser); }
+            catch (CryptographicException) {
+                data = ProtectedData.Unprotect(raw,EmptyEntropy,DataProtectionScope.CurrentUser);
+                if (!data.SequenceEqual(Encoding.UTF8.GetBytes(header))) throw;
+            }
             string[] lines = Encoding.UTF8.GetString(data).Split('\n');
             if (lines[0] != header) throw new IOException("当前工具无法读取此版本的撤销记录。请使用原来安装时的工具。");
             return lines;
@@ -112,7 +126,7 @@ internal sealed class History {
     }
     internal void Prepare(string path) {
         string text = string.Join("\n", new[]{header}.Concat(Items.Select(i => i.Encode())));
-        var data = ProtectedData.Protect(Encoding.UTF8.GetBytes(text),entropy,DataProtectionScope.CurrentUser);
+        var data = ProtectedData.Protect(Encoding.UTF8.GetBytes(text),Top==null ? EmptyEntropy : entropy,DataProtectionScope.CurrentUser);
         if (data.Length > 1048576) throw new IOException("撤销记录过大，已停止操作。请保留现有备份。");
         using (var file = new FileStream(path,FileMode.CreateNew,FileAccess.Write)) {
             file.Write(data,0,data.Length);
@@ -124,11 +138,11 @@ internal sealed class History {
         Resources.Match(Index,Initial);
         if (Initial != "-") return;
         var empty = new History(game);
-        string temp = Path.Combine(work,"empty");
+        string folder = Operations.NewFolder(work,"empty");
+        string temp = Path.Combine(folder,"stack.dat");
         empty.Prepare(temp);
-        Operations.NewFolder(game,".lbee-history");
-        File.Move(temp,Index);
-        Initial = Patch.Hash(Index);
+        Initial = Patch.Hash(temp);
+        Directory.Move(folder,Root);
     }
     internal string Folder(Layer layer) { return Path.Combine(Root,layer.Id); }
     internal string PreviousError { get; private set; }
@@ -142,10 +156,43 @@ internal sealed class History {
         if (PreviousError!=null && Top.Mode==mode) return false;
         return Top != null && (Top.Mode == mode || (mode == Mode.Font && Top.Bundled));
     }
+    // Never sweep history. Retire only the identified transaction's known
+    // files. Non-recursive directory removal leaves any foreign files intact.
+    internal void Retire(string game, Layer item, bool fontOnly, string indexHash, string pendingHash) {
+        Resources.Match(Index,indexHash);
+        Resources.Match(Pending,pendingHash);
+        string folder = Folder(item);
+        string bundled = Path.Combine(folder,"bundled.font");
+        if (fontOnly) {
+            Resources.Match(Resources.At(game,Resources.Font),Patch.Before);
+            Resources.Match(bundled,Patch.Before);
+            File.Delete(bundled);
+            return;
+        }
+        string[] hashes = item.Before.Split(',');
+        foreach (string k in Resources.Scope(item.Mode)) {
+            string expected = hashes[Array.IndexOf(Resources.Keys,k)];
+            if (expected=="-") continue;
+            string file = Resources.At(folder,k);
+            Resources.Match(file,expected);
+            Resources.Match(Resources.At(game,k),expected);
+            File.Delete(file);
+        }
+        if (item.Bundled) {
+            Resources.Match(bundled,Patch.Before);
+            File.Delete(bundled);
+        }
+        string files = Path.Combine(folder,"files");
+        if (Resources.Exists(files)) Directory.Delete(files);
+        Directory.Delete(folder);
+    }
     internal void VerifyBackup(Layer item) {
+        VerifyBackup(item,Folder(item));
+    }
+    internal void VerifyBackup(Layer item,string folder) {
         string[] hashes = item.Before.Split(',');
         foreach (string key in Resources.Scope(item.Mode))
-            Resources.Match(Resources.At(Folder(item),key),hashes[Array.IndexOf(Resources.Keys,key)]);
-        if (item.Bundled) Resources.Match(Path.Combine(Folder(item),"bundled.font"),Patch.Before);
+            Resources.Match(Resources.At(folder,key),hashes[Array.IndexOf(Resources.Keys,key)]);
+        if (item.Bundled) Resources.Match(Path.Combine(folder,"bundled.font"),Patch.Before);
     }
 }

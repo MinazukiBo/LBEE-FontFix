@@ -4,7 +4,7 @@
 
 适用于 Steam 版《Little Busters! English Edition》。本工具可安装简体中文汉化补丁或补全包。已安装 Jack-Myth 2026.10.1 或 Oya4me v1.7.6 的玩家，可以单独修正对白中部分汉字高低不齐的问题。
 
-**[下载 LBEE-FontFix-v1.1.2.exe（约 71 MB）](https://github.com/MinazukiBo/LBEE-FontFix/releases/download/v1.1.2/LBEE-FontFix-v1.1.2.exe)**　[更新说明](https://github.com/MinazukiBo/LBEE-FontFix/releases/tag/v1.1.2)　[校验文件](https://github.com/MinazukiBo/LBEE-FontFix/releases/download/v1.1.2/SHA256SUMS.txt)
+**[下载 LBEE-FontFix-v1.1.3.exe（约 71 MB）](https://github.com/MinazukiBo/LBEE-FontFix/releases/download/v1.1.3/LBEE-FontFix-v1.1.3.exe)**　[更新说明](https://github.com/MinazukiBo/LBEE-FontFix/releases/tag/v1.1.3)　[校验文件](https://github.com/MinazukiBo/LBEE-FontFix/releases/download/v1.1.3/SHA256SUMS.txt)
 
 推荐使用 64 位 Windows 10 22H2 或 Windows 11。只需下载上面的 EXE，双击即可打开。安装汉化时，工具会按需下载补丁。
 
@@ -18,7 +18,13 @@
 | Steam 原版或 Jack-Myth 2026.10.1 | 安装 Oya4me v1.7.6，补全剧情、图片和语音 | **补全包汉化** |
 | Steam 原版 | 安装 Jack-Myth 2026.10.1 旧版汉化，保留原版语音 | **独立汉化** |
 
-两种汉化都包含排版修正。已用 v1.1.0 或 v1.1.1 完成安装或修正的玩家，无需重复操作。
+两种汉化都包含排版修正。已用 v1.1.0 至 v1.1.2 完成安装或修正的玩家，无需重复操作。以后撤销时可直接使用 v1.1.3。
+
+## v1.1.3 更新了什么？
+
+- 撤销成功后，工具会核对并清理本次撤销已用完的备份。安装失败并成功回滚后，也会清理本次新增的备份。旧版遗留的无记录目录不会自动删除。
+- 写入操作标记失败时，未写完的标记不会留在撤销目录。临时文件或备份清理不完整时，工具会显示路径，请保留文件并核对提示。
+- 用本版撤销全部操作并确认没有警告后，可以在同一 Windows 账号下移动游戏目录。仍有撤销记录时请先保留原路径。旧版已经写出的空记录仍需在原路径读取。
 
 ## 对存档有什么影响？
 
@@ -97,10 +103,10 @@
 <details>
 <summary>怎样确认下载的是这一版？</summary>
 
-程序未签名。请从[正式版发布页](https://github.com/MinazukiBo/LBEE-FontFix/releases/tag/v1.1.2)下载 `LBEE-FontFix-v1.1.2.exe`，并核对 SHA-256。校验值不一致时请勿运行。
+程序未签名。请从[正式版发布页](https://github.com/MinazukiBo/LBEE-FontFix/releases/tag/v1.1.3)下载 `LBEE-FontFix-v1.1.3.exe`，并核对 SHA-256。校验值不一致时请勿运行。
 
 ```text
-15bddb01920055be0864155872399fb218c433d48d97e787c02ba1766c0cd0f7
+d7810be476e87c7604d096e14bcf913bb28132d0829ebfb4700e2859744e0470
 ```
 
 旧版 v1.0.0 和 v1.0.1 的附件都叫 `LBEE-FontFix.exe`，操作方式与本版不同。请勿按本页步骤运行旧版程序。
@@ -111,4 +117,4 @@
 
 游戏由 Key / VISUAL ARTS 制作发行，请支持正版。感谢 [Jack-Myth](https://github.com/Jack-Myth/LBEE_TranslationPatch) 提供简体中文汉化，感谢 [Oya4me](https://github.com/suixin0306-crypto/LBEE-Uncensored-Patch) 提供补全包。请遵守原作者的使用说明，补全包仅供个人学习交流。
 
-本工具为非官方作品，不包含游戏、汉化包或存档。[第三方组件说明](https://github.com/MinazukiBo/LBEE-FontFix/releases/download/v1.1.2/THIRD-PARTY-NOTICES.txt)
+本工具为非官方作品，不包含游戏、汉化包或存档。[第三方组件说明](https://github.com/MinazukiBo/LBEE-FontFix/releases/download/v1.1.3/THIRD-PARTY-NOTICES.txt)

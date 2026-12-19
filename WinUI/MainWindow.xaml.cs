@@ -440,7 +440,7 @@ public sealed partial class MainWindow : Window
 
         SetBusy(true);
         ProgressLabel.Text = "正在重新核对文件…";
-        string title, result;
+        string title, result, warning = null;
         try
         {
             using var tokenSource = new CancellationTokenSource();
@@ -452,8 +452,8 @@ public sealed partial class MainWindow : Window
                 if (op.Identity != prior.Identity) throw new IOException("游戏文件已变化。请按 F5 重新检查，再选择操作。");
                 if (needsPackage && local != Download.HasLocalPackage(mode))
                     throw new IOException("工具旁的安装包有变化。请重新选择操作，核对所需空间。");
-                op.Execute(mode, undo, tokenSource.Token, Packages.Build);
-                if (op.Warning != null) return op.Warning;
+                try { op.Execute(mode, undo, tokenSource.Token, Packages.Build); }
+                finally { warning = op.Warning; }
                 if (undo) return mode == Mode.Font ? "已恢复修正前的中文字库，汉化版本未变。" :
                     "已恢复安装前的游戏文件。工具没有改动存档文件。";
                 string next = mode == Mode.Font ? "已修正排版，剧情脚本和存档文件未改动。" :
@@ -467,6 +467,7 @@ public sealed partial class MainWindow : Window
         catch (OperationCanceledException) { title = "已取消"; result = "请确认游戏目录后再试。"; }
         catch (Exception ex) { title = "操作未完成"; result = ex.Message; }
         finally { download = null; }
+        if (warning != null) result += "\n\n注意\n" + warning;
         try { await Dialog(title, result); }
         finally { SetBusy(false); }
         await CheckAsync(prior.Game, mode);

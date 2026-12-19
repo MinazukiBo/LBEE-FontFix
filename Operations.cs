@@ -9,6 +9,9 @@ internal sealed class Operations {
     internal readonly string Game;
     readonly Action<string,int> progress;
     internal string Warning { get; private set; }
+    void Warn(string message) {
+        Warning = Warning == null ? message : Warning + Environment.NewLine + message;
+    }
     internal void CheckUndo() {
         if (History.Top!=null) History.VerifyBackup(History.Top);
         History.VerifyPrevious();
@@ -90,9 +93,11 @@ internal sealed class Operations {
             Directory.CreateDirectory(Path.Combine(stage,"files"));
             string[] scope = Resources.Scope(mode);
             string[] target = State.Fingerprint.Split(',');
-            Layer added = null;
+            Layer added = null, retired = null;
+            bool fontOnly = false;
             if (undo) {
                 var last = History.Top;
+                retired = last;
                 progress("正在检查备份文件…",0);
                 History.VerifyBackup(last);
                 if (mode == Mode.Font && last.Bundled) {
@@ -100,6 +105,7 @@ internal sealed class Operations {
                     target[Array.IndexOf(Resources.Keys,Resources.Font)] = Patch.Before;
                     last.After = string.Join(",",target);
                     last.Bundled = false;
+                    fontOnly = true;
                 } else {
                     target = last.Before.Split(',');
                     foreach (string k in scope)
@@ -129,36 +135,50 @@ internal sealed class Operations {
             string digest = Patch.Hash(next);
             Patch.RequireClosed();
             History.Initialize(Game,work);
-            string markerDigest = History.Begin(id,digest,string.Join(",",target));
-            bool committed=false;
+            string markerDigest = History.Begin(work,id,digest,string.Join(",",target));
+            bool committed=false, published=false;
             try {
                 if (added != null) {
                     progress("正在备份并检查原有游戏文件…",0);
-                    string folder = NewFolder(History.Root,id);
+                    string folder = NewFolder(work,"backup");
                     foreach (string k in scope)
                         Copy(Resources.At(Game,k),Resources.At(folder,k),State.Hash[k]);
                     if (added.Bundled) File.Move(Path.Combine(work,"bundled.font"),Path.Combine(folder,"bundled.font"));
-                    History.VerifyBackup(added);
+                    History.VerifyBackup(added,folder);
+                    Resources.Match(History.Folder(added),"-");
+                    Directory.Move(folder,History.Folder(added));
+                    published=true;
                 }
                 cancel.ThrowIfCancellationRequested();
                 Apply(work,stage,scope,target,next,digest,markerDigest,ref keep);
                 committed=true;
             } finally {
                 if (!keep) {
+                    // At this point the new stack is committed or rollback has
+                    // completed. Keep pending until retirement finishes.
+                    Layer unused = committed ? retired : published ? added : null;
+                    if (unused != null) {
+                        try {
+                            progress("正在核对并清理本次操作不再需要的备份…",0);
+                            History.Retire(Game,unused,fontOnly,committed ? digest : History.Initial,markerDigest);
+                        } catch (Exception ex) {
+                            Warn("备份未完全清理，请保留并检查 "+History.Folder(unused)+"。"+ex.Message);
+                        }
+                    }
                     try { History.ClearPending(markerDigest); }
                     catch (Exception e) {
                         if (!committed) {
                             keep=true;
                             throw new IOException("操作未完成，无法清理临时标记。请勿重新安装，请保留 "+work+" 和 "+History.Root+"。"+e.Message,e);
                         }
-                        Warning="更改已生效，无需重复操作。请重新检查游戏目录，勿删除以下临时文件："+History.Pending;
+                        Warn("更改已生效，无需重复操作。请重新检查游戏目录，勿删除以下临时文件："+History.Pending);
                     }
                 }
             }
         } finally {
             if (!keep) {
                 try { RemoveStage(work); }
-                catch { progress("请保留这个临时文件夹并检查其内容：" + work,0); }
+                catch (Exception ex) { Warn("临时文件夹未清理，请保留并检查 " + work + "。"+ex.Message); }
             }
         }
     }

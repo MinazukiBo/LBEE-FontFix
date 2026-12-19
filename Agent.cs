@@ -65,8 +65,12 @@ internal static class Agent {
                     "请按 Jack-Myth 窗口的提示按键。若要求另选游戏目录，请取消安装。" : "补全包校验通过后会合并语音，请稍候。"));
             if (undo && mode!=Mode.Font)
                 Log("NOTICE 撤销会恢复安装前的剧情脚本。安装后新建或覆盖的存档可能无法读取，撤销前请自行备份存档。");
-            op.Execute(mode,undo,CancellationToken.None,Packages.Build);
-            if (op.Warning!=null) Log("WARNING "+op.Warning);
+            try { op.Execute(mode,undo,CancellationToken.None,Packages.Build); }
+            finally {
+                if (op.Warning!=null)
+                    foreach (string line in op.Warning.Split(new[]{Environment.NewLine},StringSplitOptions.RemoveEmptyEntries))
+                        Log("WARNING "+line);
+            }
             Log("HISTORY "+op.History.Root);
             return Result(0,undo ? "RESTORED" : "READY");
         } catch (Exception ex) { return Result(error,"ERROR "+ex.Message); }
